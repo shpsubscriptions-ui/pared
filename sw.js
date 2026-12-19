@@ -1,5 +1,5 @@
 // Funcionamiento sin conexión: la app se guarda en caché y se actualiza sola cuando hay red.
-const CACHE='pared-0e40062710',PREFIX='pared-',SKIP=["pared-beta-"];
+const CACHE='pared-14a385f145',PREFIX='pared-',SKIP=["pared-beta-"];
 const FILES=['./','index.html','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==CACHE&&n.startsWith(PREFIX)&&!SKIP.some(s=>n.startsWith(s))).map(n=>caches.delete(n)))).then(()=>self.clients.claim()))});
