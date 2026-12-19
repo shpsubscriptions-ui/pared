@@ -149,7 +149,7 @@ h1 .beta{font-size:12px;font-weight:600;color:var(--acc);border:1px solid var(--
 body.hasbar #stats{display:none}
 .inv{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}.inv span{flex:1}.inv button{min-height:32px;min-width:32px;padding:0 8px}
 #mix{position:fixed;left:0;right:0;bottom:0;z-index:55;display:none;padding:0 12px 12px;pointer-events:none}#mix.on{display:block}
-#mix .mbox{pointer-events:auto;width:min(980px,100%);margin:0 auto;max-height:52vh;overflow:auto;box-shadow:0 -8px 40px rgba(0,0,0,.28);padding:12px 16px}
+#mix .mbox{pointer-events:auto;width:min(980px,100%);margin:0 auto;max-height:42vh;overflow:auto;box-shadow:0 -8px 40px rgba(0,0,0,.28);padding:12px 16px}
 #mix .mhead{position:sticky;top:-12px;z-index:2;background:var(--panel);padding:4px 0;margin-top:-4px;display:flex;align-items:center;justify-content:space-between;gap:10px}#mix h2{margin:0;font-size:18px}#mix p{font-size:13px;color:var(--mute);margin:6px 0}
 #mix h3{font-size:12px;font-weight:500;color:var(--mute);margin:10px 0 6px;text-transform:uppercase;letter-spacing:.05em}
 .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}
@@ -162,6 +162,9 @@ body.hasbar #stats{display:none}
 .slist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}.sv{display:flex;flex-direction:column;gap:4px;font-size:12px}.sv span{line-height:1.3}
 .sv .svp{padding:0;min-height:0;border-radius:6px;overflow:hidden}.sv canvas{width:100%;height:auto;display:block}.sv.cur .svp{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}.sv button[data-unfav]{min-height:30px;font-size:12px}
 .card{cursor:pointer}.card .csave{align-self:flex-start;min-height:32px;font-size:13px;padding:0 10px}.card .csave.on{color:var(--acc);border-color:var(--acc)}
+#tags{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;z-index:65;padding:16px;align-items:center;justify-content:center}#tags.on{display:flex}
+#tags .mhead{position:sticky;top:-16px;background:var(--panel);z-index:2;display:flex;align-items:center;justify-content:space-between;padding:6px 0}#tags h2{margin:0}
+.tglist{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-top:8px}.tgc{display:flex;flex-direction:column;gap:6px}.tgc img{width:100%;height:140px;object-fit:cover;border-radius:6px;display:block}.tgc .chips{margin:0;gap:4px}.tgc .chips button{min-height:34px;padding:0 8px;font-size:12px}
 #plan,#cmp{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;z-index:60;padding:16px;align-items:center;justify-content:center}#plan.on,#cmp.on{display:flex}
 #plImg{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:6px;background:#fff;margin:8px 0}
 .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin:10px 0}
@@ -381,6 +384,12 @@ body.hasbar #stats{display:none}
   <div class="mhead"><h2>Combinar fotos</h2><button id="mixClose">Cerrar</button></div>
   <p>Cambia las fotos sin mover los marcos, siguiendo un criterio. Cada toque da otra combinación; deshaz con ↶.</p>
   <div id="mixBody"></div>
+</div></div>
+<div id="tags"><div class="mbox">
+  <div class="mhead"><h2>Tipo de tus fotos</h2><button id="tagsClose" class="pri">Listo</button></div>
+  <p>Toca el tipo debajo de cada foto. «(auto)» es lo que la app ha deducido sola: acierta con paisajes y detalles, pero no reconoce personas ni ciudad. También puedes cambiarlo tocando un cuadro, en el panel Componer.</p>
+  <div class="row"><label class="ck"><input type="checkbox" id="tagsUn"> Ver solo las que no he marcado</label></div>
+  <div id="tagsList" class="tglist"></div>
 </div></div>
 <div id="cmp"><div class="mbox">
   <h2>Comparar composiciones</h2>
@@ -672,7 +681,7 @@ function frameHtml(f){const st=eff(f),k=S.k,b=bord(st)*k,m=(+st.mat||0)*k,p=S.by
   const core=m>0?(R?`box-shadow:${sg*.35*bw}px ${.35*bw}px 0 ${.75*bw}px #fffdf8,${-sg*.35*bw}px ${-.35*bw}px 0 ${.75*bw}px #e4ded2,0 0 0 ${1.2*bw}px rgba(0,0,0,.05)`:`box-shadow:0 0 0 ${Math.max(1,.2*k)}px rgba(255,253,248,.95),0 0 ${.3*k}px ${.25*k}px rgba(0,0,0,.12)`):'';
   const rec=m>0&&R&&p?`<i class="ins" style="box-shadow:inset ${sx*.15*k}px ${.2*k}px ${.35*k}px rgba(0,0,0,.38)"></i>`:'';
   const gl=st.glass?`<i class="gl"${R&&C().wall.ldir==='r'?' style="transform:scaleX(-1)"':''}></i>`:'';
-  return`<div class="fr${on?' sel':''}${S.gd.warn&&S.hw?.has(f.id)?' hw':''}" data-id="${f.id}" style="left:${f.x*k}px;top:${f.y*k}px;width:${f.w*k}px;height:${f.h*k}px;${shadow}">${pcs}<div class="in" style="inset:${b}px;padding:${m}px;background:${m?st.matColor:'transparent'}"><div class="ph" style="${core}">${p?`<img src="${p.url}" style="${imgCss(f,p)}" alt="" decoding="async">`:''}${rec}</div>${gl}<i class="ins" style="${ins}"></i></div>${one?`<span class="dim">${fmt(f.w)} × ${fmt(f.h)} cm</span>${S.mode==='move'?'<i class="rz" aria-label="Cambiar tamaño"></i>':''}`:''}</div>`}
+  return`<div class="fr${on?' sel':''}${S.gd.warn&&S.hw?.has(f.id)?' hw':''}" data-id="${f.id}" style="left:${f.x*k}px;top:${f.y*k}px;width:${f.w*k}px;height:${f.h*k}px;${shadow}">${pcs}<div class="in" style="inset:${b}px;padding:${m}px;background:${m?st.matColor:'transparent'}"><div class="ph" style="${core}">${p?`<img src="${p.url}" style="${imgCss(f,p)}${f.gray?';filter:grayscale(1)':''}" alt="" decoding="async">`:''}${rec}</div>${gl}<i class="ins" style="${ins}"></i></div>${one?`<span class="dim">${fmt(f.w)} × ${fmt(f.h)} cm</span>${S.mode==='move'?'<i class="rz" aria-label="Cambiar tamaño"></i>':''}`:''}</div>`}
 const dl=(o,x,y,len,t)=>len>1?`<div class="dl ${o}" style="left:${x}px;top:${y}px;${o==='h'?'width':'height'}:${len}px"><span>${t}</span></div>`:'';
 function zoneHtml(w,k){const z=w.zone;if(!z)return'';const ed=S.mode==='zone';if(!ed&&!w.showZone)return'';
   let h=`<div class="zone${ed?' ed':''}" style="left:${z.x*k}px;top:${z.y*k}px;width:${z.w*k}px;height:${z.h*k}px">`;
@@ -696,7 +705,7 @@ function render(){if(S.busy||!C())return;fit();updHarm();const c=C(),w=c.wall,k=
   wl.innerHTML=h+guidesHtml(w,k)+c.frames.map(frameHtml).join('')+zoneHtml(w,k)+'<div id="gd"></div>';renderCalib();$('stage').classList.toggle('crop',S.mode==='crop');stats();syncActs()}
 function renderCalib(){const sv=$('calib');if(!(isPhoto()&&S.calib&&S.Q)){sv.innerHTML='';return}const Q=S.Q;
   sv.innerHTML=`<polygon points="${Q.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#c8371e" stroke-width="2"/>`+Q.map((p,i)=>`<circle class="hdl" data-i="${i}" cx="${p[0]}" cy="${p[1]}" r="18" stroke-width="3"/><circle cx="${p[0]}" cy="${p[1]}" r="2" fill="#fff" pointer-events="none"/>`).join('')}
-function updImg(f){const p=S.byId[f.photo],im=frEl(f.id)?.querySelector('img');if(p&&im)im.style.cssText=imgCss(f,p);const z=$('zoomLbl');if(z&&f.id===primary()?.id)z.textContent=Math.round(f.crop.z*100)+'%'}
+function updImg(f){const p=S.byId[f.photo],im=frEl(f.id)?.querySelector('img');if(p&&im)im.style.cssText=imgCss(f,p)+(f.gray?';filter:grayscale(1)':'');const z=$('zoomLbl');if(z&&f.id===primary()?.id)z.textContent=Math.round(f.crop.z*100)+'%'}
 function stats(){const c=C(),w=c.wall,F=c.frames;let s='';
   if(!F.length)s=`<span>Pared <b>${fmt(w.w)} × ${fmt(w.h)} cm</b></span><span>Aplica una plantilla, pulsa «+ Marco» o arrastra fotos a la pared</span>`;
   else{const b=bbox(F),area=F.reduce((a,f)=>a+f.w*f.h,0),cy=w.h-(b.y+b.h/2);
@@ -767,6 +776,7 @@ function syncSel(){const F=selFrames(),box=$('selBox'),key=S.sel.join();if(key&&
   <div class="row">${stp('fB','Grosor del marco',v.fB,.5)}${stp('fM','Passepartout',v.fM,.5)}</div>
   ${one?`<p>${p?`${esc(p.name)} · zoom <span id="zoomLbl">${Math.round(f.crop.z*100)}%</span>${ppiOf(f)?` · ~${Math.round(ppiOf(f))} ppi`:''} · `:''}${fmt(f.x)} cm a la pared izquierda, ${fmt(w.h-f.y-f.h)} cm del suelo</p>
   ${p?`<div class="chips"><span class="lbl">La foto mira hacia</span>${[['l','← Izquierda'],['','Al frente'],['r','Derecha →']].map(([v,t])=>`<button data-look="${v}" class="${(p.look||'')===v?'on':''}">${t}</button>`).join('')}</div>`:''}
+  ${p?`<div class="chips"><span class="lbl">Tipo de foto</span>${Object.entries(CATS).map(([k,v])=>`<button data-tag="${k}" class="${catOf(p)===k?'on':''}">${v}${!p.tag&&catOf(p)===k?' (auto)':''}</button>`).join('')}</div><div class="row"><label class="ck"><input type="checkbox" data-gray${f.gray?' checked':''}> Ver en blanco y negro</label></div>`:''}
   <div class="row"><button data-a="look" class="pri"${p?'':' disabled'}>Ver de cerca y encuadrar</button></div>
   <div class="row"><button data-a="fit"${p?'':' disabled'}>Ajustar a la foto</button><button data-a="split"${p?'':' disabled'}>Repartir foto en todos</button></div>
   <div class="row"><button data-a="reset"${p?'':' disabled'}>Encuadre inicial</button><button data-a="clear"${p?'':' disabled'}>Quitar foto</button></div>`
@@ -928,21 +938,21 @@ async function drawProp(cv,F){const w=C().wall,x=cv.getContext('2d'),W=cv.width,
   if(w.zone){x.setLineDash([5,4]);x.strokeStyle='rgba(200,55,30,.6)';x.lineWidth=1.5;x.strokeRect(ox+w.zone.x*s,oy+w.zone.y*s,w.zone.w*s,w.zone.h*s);x.setLineDash([])}
   for(const f of F){const e=eff(f),bd=bord(e),m=+e.mat||0;x.fillStyle='rgba(0,0,0,.25)';x.fillRect(ox+f.x*s+1,oy+f.y*s+2,f.w*s,f.h*s);
     x.fillStyle=e.frame==='none'?'#999':MATL[e.frame].c[0];x.fillRect(ox+f.x*s,oy+f.y*s,f.w*s,f.h*s);if(m){x.fillStyle=e.matColor;x.fillRect(ox+(f.x+bd)*s,oy+(f.y+bd)*s,(f.w-2*bd)*s,(f.h-2*bd)*s)}
-    const n=inner(f),p=S.byId[f.photo];if(p){try{const img=await getImg(p.turl),g=cropGeom(f,p,n),vw=n.w/g.s,vh=n.h/g.s,k2=img.naturalWidth/p.w;x.drawImage(img,(g.cx*p.w-vw/2)*k2,(g.cy*p.h-vh/2)*k2,vw*k2,vh*k2,ox+n.x*s,oy+n.y*s,n.w*s,n.h*s)}catch(e){}}
+    const n=inner(f),p=S.byId[f.photo];if(p){try{const img=await getImg(p.turl),g=cropGeom(f,p,n),vw=n.w/g.s,vh=n.h/g.s,k2=img.naturalWidth/p.w;drawPh(x,img,f,(g.cx*p.w-vw/2)*k2,(g.cy*p.h-vh/2)*k2,vw*k2,vh*k2,ox+n.x*s,oy+n.y*s,n.w*s,n.h*s)}catch(e){}}
     else{x.fillStyle='#cfc9bf';x.fillRect(ox+n.x*s,oy+n.y*s,n.w*s,n.h*s)}}}
 /* ---------- análisis de contenido ---------- */
 function features(img){const n=128,cv=mk(n,n),x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,n,n);
-  const d=x.getImageData(0,0,n,n).data,L=new Float32Array(n*n);let sat=0,warm=0,wc=0,chroma=0;
-  for(let i=0,j=0;i<d.length;i+=4,j++){const r=d[i]/255,g=d[i+1]/255,b=d[i+2]/255,c=Math.max(r,g,b)-Math.min(r,g,b);L[j]=.299*r+.587*g+.114*b;chroma+=c;if(c>.1){sat+=c;warm+=r-b;wc++}}
+  const d=x.getImageData(0,0,n,n).data,L=new Float32Array(n*n);let sat=0,warm=0,wc=0,chroma=0,cfc=0;
+  for(let i=0,j=0;i<d.length;i+=4,j++){const r=d[i]/255,g=d[i+1]/255,b=d[i+2]/255,c=Math.max(r,g,b)-Math.min(r,g,b);L[j]=.299*r+.587*g+.114*b;chroma+=c;if(c>.1){sat+=c;warm+=r-b;wc++}if(c>.15)cfc++;}
   let gs=0;for(let y=1;y<n-1;y++)for(let x2=1;x2<n-1;x2++){const j=y*n+x2;gs+=Math.hypot(L[j+1]-L[j-1],L[j+n]-L[j-n])}
   let flat=0;for(let by=0;by<16;by++)for(let bx=0;bx<16;bx++){let s=0,s2=0;for(let y=0;y<8;y++)for(let x2=0;x2<8;x2++){const v=L[(by*8+y)*n+bx*8+x2];s+=v;s2+=v*v}if(Math.sqrt(Math.max(0,s2/64-(s/64)**2))<.03)flat++}
   const R=v=>Math.round(v*1000)/1000;
-  return{detail:R(clamp(gs/((n-2)**2)/.12,0,1)),neg:R(flat/256),sat:R(sat/(n*n)),bw:chroma/(n*n)<.05,warm:wc>n*n*.08?R(clamp(warm/wc*2.5,-1,1)):0}}
+  return{detail:R(clamp(gs/((n-2)**2)/.12,0,1)),neg:R(flat/256),sat:R(sat/(n*n)),bw:cfc/(n*n)<.03,cf:R(cfc/(n*n)),warm:wc>n*n*.08?R(clamp(warm/wc*2.5,-1,1)):0}}
 const FX0={detail:.5,neg:.3,sat:.3,bw:false,warm:0};
 const fxOf=p=>p?.fx||FX0;
 const bigFit=p=>{const x=fxOf(p);return x.neg*.6+(1-x.detail)*.4};
 function savePhotoRec(p){const{url,turl,...rec}=p;persist(rec)}
-async function ensureFx(){let k=0;for(const p of S.photos)if(!p.fx){try{const img=await loadImg(p.turl);p.fx=features(img);savePhotoRec(p);k++}catch(e){}}if(k){render()}}
+async function ensureFx(){let k=0;for(const p of S.photos)if(!p.fx||p.fx.cf===undefined){try{const img=await loadImg(p.turl);p.fx=features(img);savePhotoRec(p);k++}catch(e){}}if(k){render()}}
 const HUE=['rojos','naranjas','amarillos','verde lima','verdes','verdes','turquesas','azules claros','azules','violetas','magentas','rosas'];
 const hueOf=p=>{if(!p||fxOf(p).bw||fxOf(p).sat<.12)return-1;let bi=0;for(let i=1;i<12;i++)if(p.hist[i]>p.hist[bi])bi=i;return p.hist[bi]>.22?bi:-1};
 const tempOf=p=>{const x=fxOf(p);return x.bw?0:x.warm>.25?1:x.warm<-.25?-1:0};
@@ -1224,7 +1234,7 @@ async function drawFrame(x,f,st,px){const SD=sides(),RL=realOn(),LX=RL?lsx():.15
       pr.s.forEach(([o,c])=>g.addColorStop(o,c));x.fillStyle=g;x.fillRect(X,Y,W,H);x.restore()}}
   const ix=X+b,iy=Y+b,iw=W-2*b,ih=H-2*b;if(m>0){x.fillStyle=st.matColor;x.fillRect(ix,iy,iw,ih)}
   const n=inner(f),p=S.byId[f.photo],nx=n.x*px,ny=n.y*px,nw=n.w*px,nh=n.h*px;
-  if(p){const img=await getImg(p.url),g=cropGeom(f,p,n),vw=n.w/g.s,vh=n.h/g.s;x.drawImage(img,g.cx*p.w-vw/2,g.cy*p.h-vh/2,vw,vh,nx,ny,nw,nh)}else{x.fillStyle='#cfc9bf';x.fillRect(nx,ny,nw,nh)}
+  if(p){const img=await getImg(p.url),g=cropGeom(f,p,n),vw=n.w/g.s,vh=n.h/g.s;drawPh(x,img,f,g.cx*p.w-vw/2,g.cy*p.h-vh/2,vw,vh,nx,ny,nw,nh)}else{x.fillStyle='#cfc9bf';x.fillRect(nx,ny,nw,nh)}
   if(m>0&&RL){const bw=Math.max(1.2,.28*px),sg=LX>=0?1:-1,Lc='#fffdf8',Dc='#e4ded2',o=[nx-bw,ny-bw,nx+nw+bw,ny+nh+bw],q=(pts,c)=>{x.fillStyle=c;x.beginPath();pts.forEach(([a,b2],i)=>i?x.lineTo(a,b2):x.moveTo(a,b2));x.closePath();x.fill()};
     q([[o[0],o[1]],[o[2],o[1]],[nx+nw,ny],[nx,ny]],Dc);q([[o[0],o[3]],[o[2],o[3]],[nx+nw,ny+nh],[nx,ny+nh]],Lc);q([[o[0],o[1]],[nx,ny],[nx,ny+nh],[o[0],o[3]]],sg>0?Dc:Lc);q([[o[2],o[1]],[nx+nw,ny],[nx+nw,ny+nh],[o[2],o[3]]],sg>0?Lc:Dc);
     if(p){x.save();x.beginPath();x.rect(nx,ny,nw,nh);x.clip();x.shadowColor='rgba(0,0,0,.4)';x.shadowBlur=.35*px;x.shadowOffsetX=LX*.15*px;x.shadowOffsetY=.2*px;x.lineWidth=4*px;x.strokeStyle='#000';x.strokeRect(nx-2*px,ny-2*px,nw+4*px,nh+4*px);x.restore()}}
@@ -1331,6 +1341,7 @@ function selAction(ds){const F=selFrames();if(!F.length)return;const c=C(),f=pri
   if(ds.st){const el=$(ds.st);mark();const v=Math.max(0,(parseFloat(el.value)||0)+parseFloat(ds.s));el.value=num(v);applyField(ds.st,v);return}
   if(ds.a==='look'){setMode('crop');zoomToFrame(f);return}
   if(ds.look!==undefined){const p=S.byId[f.photo];if(p){p.look=ds.look||null;savePhotoRec(p);after()}return}
+  if(ds.tag){const p=S.byId[f.photo];if(p){p.tag=ds.tag;savePhotoRec(p);after()}return}
   if(ds.a==='dup')return dupSel();if(ds.a==='del')return delSel();if(ds.a==='rot')return rotSel();
   mark();
   if(ds.sz){let[a,h]=ds.sz.split('x').map(Number);for(const g of F){let[x,y]=[a,h];if((g.w>g.h&&y>x)||(g.h>g.w&&x>y))[x,y]=[y,x];setExt(g,x,y)}}
@@ -1357,7 +1368,7 @@ addEventListener('dragover',e=>e.preventDefault());
 addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer?.files?.length)importFiles(e.dataTransfer.files)});
 addEventListener('keydown',e=>{if(e.target.matches('input,select'))return;const F=selFrames();
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();return}
-  if(e.key==='Escape'){$('ov').classList.remove('on');$('mix').classList.remove('on');$('plan').classList.remove('on');$('cmp').classList.remove('on');closePop();if(document.body.classList.contains('focus'))setFocus(false);S.sel=[];if(S.mode==='zone')setMode('move');after();return}
+  if(e.key==='Escape'){$('ov').classList.remove('on');$('tags').classList.remove('on');$('mix').classList.remove('on');$('plan').classList.remove('on');$('cmp').classList.remove('on');closePop();if(document.body.classList.contains('focus'))setFocus(false);S.sel=[];if(S.mode==='zone')setMode('move');after();return}
   if(!F.length)return;
   if(e.key==='Delete'||e.key==='Backspace')delSel();
   const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(d){e.preventDefault();mark();F.forEach(f=>{f.x+=d[0]*(e.shiftKey?5:.5);f.y+=d[1]*(e.shiftKey?5:.5)});after()}});
@@ -1390,7 +1401,7 @@ function closePop(){S.pop=null;$('pop').hidden=true;document.querySelectorAll('#
 function fillPop(kind){const F=selFrames();if(!F.length)return closePop();const f=primary(),pp=$('pop');S.pop=kind;pp.hidden=false;
   document.querySelectorAll('#fbar button').forEach(b=>{if(b.dataset.fb!=='crop')b.classList.toggle('on',b.dataset.fb===kind)});
   if(kind==='photo'){const used=new Set(C().frames.map(x=>x.photo)),P=[...S.photos].sort((a,b)=>(used.has(a.id)-used.has(b.id))||b.added-a.added);
-    pp.innerHTML=`<h3>Toca una foto para ponerla${F.length>1?` en los ${F.length} marcos`:''}</h3><div class="pgrid">${P.map(p=>`<button data-ph="${p.id}" class="${used.has(p.id)?'used':''}" aria-label="${esc(p.name)}"><img src="${p.turl}" alt=""></button>`).join('')}</div><div class="row"><button data-ph="">Dejar sin foto</button><button data-a="smart">Repartir todas con criterio</button></div>`}
+    pp.innerHTML=`<h3>Toca una foto para ponerla${F.length>1?` en los ${F.length} marcos`:''}</h3><div class="pgrid">${P.map(p=>`<button data-ph="${p.id}" class="${used.has(p.id)?'used':''}" aria-label="${esc(p.name)}"><img src="${p.turl}" alt=""></button>`).join('')}</div><div class="row"><button data-ph="">Dejar sin foto</button><button data-a="gray">${f.gray?'Volver a color':'Ver en blanco y negro'}</button><button data-a="smart">Repartir todas con criterio</button></div>`}
   else if(kind==='size')pp.innerHTML=`<h3>Medida exterior del marco · ahora ${fmt(f.w)} × ${fmt(f.h)} cm</h3><div class="chips">${sizeChips()}</div><div class="row"><button data-a="fit"${S.byId[f.photo]&&F.length===1?'':' disabled'}>Ajustar a la foto</button><button data-a="more">Medida exacta…</button></div>`;
   else if(kind==='frame'){const own=F.some(x=>x.st);pp.innerHTML=`<h3>Marco ${F.length>1?'de los seleccionados':'de este cuadro'}</h3><div class="chips">${matChips(f.st?.frame||'','ff')}</div><div class="chips">${profChips(f.st?.profile||'','fp')}</div><div class="chips">${MATS.map(([c,n])=>`<button data-fmc="${c}" class="${f.st?.matColor===c?'on':''}"><i style="background:${c}"></i>${n}</button>`).join('')}</div><div class="row"><button data-a="same"${own?'':' disabled'}>Igual que el resto</button><button data-a="all"${own?'':' disabled'}>Usar en todos</button></div>`}}
 $('fbar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.fb,f=primary();
@@ -1401,6 +1412,7 @@ $('fbar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
 $('pop').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const ds=b.dataset;
   if(ds.ph!==undefined){mark();for(const f of selFrames()){f.photo=ds.ph||null;f.crop=freshCrop()}after();return}
   if(ds.a==='smart'){closePop();return smartAssign()}
+  if(ds.a==='gray'){mark();const on=!primary().gray;selFrames().forEach(g=>{if(on)g.gray=true;else delete g.gray});after();return}
   if(ds.a==='more'){closePop();setTab('comp');if(document.body.classList.contains('focus'))setFocus(false);return}
   selAction(ds)});
 
@@ -1478,7 +1490,7 @@ $('plan').addEventListener('click',e=>{if(e.target.id==='plan')$('plan').classLi
 async function exportCrops(){const F=planFrames(),files=[];let low=0;toast('Preparando recortes…');
   for(const[i,f]of F.entries()){const p=S.byId[f.photo];if(!p)continue;const img=await getImg(p.url),k2=(img.naturalWidth||p.w)/p.w,n=inner(f),g=cropGeom(f,p,n),bl=.5/g.s,vw=n.w/g.s+2*bl,vh=n.h/g.s+2*bl,sx=g.cx*p.w-vw/2,sy=g.cy*p.h-vh/2;
     const x0=Math.max(0,sx),y0=Math.max(0,sy),x1=Math.min(p.w,sx+vw),y1=Math.min(p.h,sy+vh),cw=Math.max(1,Math.round((x1-x0)*k2)),ch=Math.max(1,Math.round((y1-y0)*k2)),cv=mk(cw,ch);
-    cv.getContext('2d').drawImage(img,x0*k2,y0*k2,(x1-x0)*k2,(y1-y0)*k2,0,0,cw,ch);if(cw/((n.w+1)/2.54)<150)low++;
+    cv.getContext('2d').drawImage(img,x0*k2,y0*k2,(x1-x0)*k2,(y1-y0)*k2,0,0,cw,ch);if(f.gray)toGray(cv);if(cw/((n.w+1)/2.54)<150)low++;
     files.push(new File([await toBlob(cv,.95)],`${i+1} - ${safeName(p.name.replace(/\.[^.]+$/,''))} - ${fmt(r05(n.w+1))}x${fmt(r05(n.h+1))} cm.jpg`,{type:'image/jpeg'}))}
   if(!files.length)return toast('Ningún marco tiene foto');
   try{if(IOS&&navigator.canShare?.({files}))await navigator.share({files});else if(dlc){for(const f of files)await dlc.save({filename:f.name,data:f})}else for(const f of files){await saveBlob(f,f.name);await new Promise(r=>setTimeout(r,400))}
@@ -1517,12 +1529,12 @@ $('pSync').onclick=async e=>{const b=e.currentTarget;if(!b.classList.contains('w
 /* ---------- beta: combinar fotos ---------- */
 const CATS={pai:'Paisaje',per:'Persona',det:'Detalle',arq:'Ciudad'};
 const catOf=p=>p.tag||(fxOf(p).detail>.5&&fxOf(p).neg<.3?'det':'pai');
-const isBW=p=>fxOf(p).bw||fxOf(p).sat<.06;
+const isBW=p=>{const x=fxOf(p);return x.cf!=null?x.cf<.03:!!x.bw};
 const MIXM={color:['Color','Colores parecidos','Tonos vecinos en la rueda de color: unidad y calma. Lo más seguro.'],
   accent:['Color','Neutras y un acento','Fotos tranquilas y una con color en el marco grande, que manda.'],
   warm:['Color','Todo cálido','Atardeceres, madera, piel: ambiente acogedor.'],
   cold:['Color','Todo frío','Mar, cielo, nieve: ambiente sereno.'],
-  bw:['Color','Blanco y negro','Elegante y une fotos muy distintas entre sí.'],
+  bw:['Color','Blanco y negro','Une fotos muy distintas. Las que son en color se muestran en B/N.'],
   land:['Contenido','Paisajes','Vistas amplias con espacio: la pared respira.'],
   peopleland:['Contenido','Personas y paisajes','Un paisaje grande de ancla y personas alrededor, alternadas con vistas.'],
   detgen:['Contenido','General y detalle','Vista amplia en grande y detalles en pequeño: cuenta una historia.'],
@@ -1531,7 +1543,7 @@ const MIXM={color:['Color','Colores parecidos','Tonos vecinos en la rueda de col
 const KEEP_OPT=new Set(['color','warm','cold','bw','land','people','city']);
 function mixApply(mode){const c=C(),F=c.frames,P=S.photos;if(!F.length)return toast('Primero pon marcos: plantilla o propuestas');if(P.length<2)return toast('Añade más fotos');
   const order=[...F].sort((a,b)=>b.w*b.h-a.w*a.h),rk=sizeRank(F),uni=new Set(rk.values()).size<2,is=k=>p=>catOf(p)===k,sat=p=>fxOf(p).sat;let want=()=>()=>true;
-  if(mode==='warm')want=()=>p=>!isBW(p)&&fxOf(p).warm>.12;else if(mode==='cold')want=()=>p=>!isBW(p)&&fxOf(p).warm<-.08;else if(mode==='bw')want=()=>isBW;
+  if(mode==='warm')want=()=>p=>!isBW(p)&&fxOf(p).warm>.12;else if(mode==='cold')want=()=>p=>!isBW(p)&&fxOf(p).warm<-.08;
   else if(mode==='land')want=()=>is('pai');else if(mode==='people')want=()=>is('per');else if(mode==='city')want=()=>is('arq');
   else if(mode==='detgen'){const xs=[...F].sort((a,b)=>a.x-b.x);want=f=>uni?(xs.indexOf(f)%2?is('det'):is('pai')):(rk.get(f)>=.5?is('pai'):is('det'))}
   else if(mode==='peopleland'){const rest=order.slice(1);want=f=>f===order[0]?is('pai'):(rest.indexOf(f)%2===0?is('per'):is('pai'))}
@@ -1539,22 +1551,21 @@ function mixApply(mode){const c=C(),F=c.frames,P=S.photos;if(!F.length)return to
   mark();const used=new Set(),chosen=[];let short=0;
   for(const f of order){const ok=want(f);let cand=P.filter(p=>!used.has(p.id)&&ok(p));if(!cand.length){short++;cand=P.filter(p=>!used.has(p.id))}if(!cand.length)cand=P;
     const base=mode==='accent'?chosen.slice(1):chosen,m=base.length?meanHist(base):null,n=inner(f),ar=Math.log(n.w/n.h);let best=null,bs=1e9;
-    for(const p of cand){const s=(m?dist(p,m):0)+1.2*Math.abs(Math.log(p.w/p.h)-ar)+Math.random()*(m?.45:1.2);if(s<bs){bs=s;best=p}}
+    for(const p of cand){const s=(mode==='bw'?(isBW(p)?0:1.5):(m?dist(p,m):0))+1.2*Math.abs(Math.log(p.w/p.h)-ar)+Math.random()*(m?.45:1.2);if(s<bs){bs=s;best=p}}
     f.photo=best.id;f.crop=freshCrop();used.add(best.id);chosen.push(best)}
-  if(KEEP_OPT.has(mode))optimizePhotos(F);F.forEach(clampCrop);S.mixLast=mode;after();renderMix();
+  if(KEEP_OPT.has(mode))optimizePhotos(F);let conv=0;for(const f of F){if(mode==='bw'){f.gray=!isBW(S.byId[f.photo]);if(f.gray)conv++}else delete f.gray}F.forEach(clampCrop);S.mixLast=mode;after();renderMix();
+  if(mode==='bw')return toast(`Blanco y negro · armonía ${S.harm.score}${conv?` · ${conv} ${conv===1?'foto era':'fotos eran'} en color y se ${conv===1?'muestra':'muestran'} en B/N (en cada cuadro puedes volver a color)`:''}`);
   toast(`${MIXM[mode][1]} · armonía ${S.harm.score}${short?(MIXM[mode][0]==='Color'?` · no hay bastantes fotos así: en ${short} ${short===1?'marco':'marcos'} he puesto otras`:` · faltan fotos de ese tipo en ${short} ${short===1?'marco':'marcos'}: márcalas en «Tipo de tus fotos»`):''}`)}
 function renderMix(){const g=k=>Object.entries(MIXM).filter(([,v])=>v[0]===k).map(([m,v])=>`<button class="mcard${S.mixLast===m?' on':''}" data-mix="${m}"><b>${v[1]}</b><small>${v[2]}</small></button>`).join('');
   const cnt={};S.photos.forEach(p=>{const k=catOf(p);cnt[k]=(cnt[k]||0)+1});
   $('mixBody').innerHTML=`<h3>Por color</h3><div class="mgrid">${g('Color')}</div><h3>Por contenido</h3><div class="mgrid">${g('Contenido')}</div>
-  <details${S.mixOpen?' open':''} id="mixTags"><summary>Tipo de tus fotos · ${Object.entries(CATS).map(([k,v])=>`${v} ${cnt[k]||0}`).join(' · ')}</summary>
-  <p>La app distingue sola paisaje y detalle; las personas y la ciudad márcalas tú. Toca una foto para cambiar su tipo.</p>
-  <div class="tgrid">${S.photos.map(p=>`<button data-tg="${p.id}"><img src="${p.turl}" alt=""><span class="${p.tag?'':'auto'}">${CATS[catOf(p)]}</span></button>`).join('')}</div></details>`}
+  <h3>Tipo de tus fotos</h3><p>${Object.entries(CATS).map(([k,v])=>`${v}: ${cnt[k]||0}`).join(' · ')}. La app distingue sola paisaje y detalle; las personas y la ciudad hay que marcarlas.</p>
+  <div class="row"><button id="mixTagBtn" class="pri">Marcar el tipo de cada foto</button></div>`}
 function openMix(){closePop();$('mix').classList.add('on');renderMix()}
 $('mix').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.mix)return mixApply(b.dataset.mix);
-  if(b.dataset.tg){const p=S.byId[b.dataset.tg];if(!p)return;const ks=Object.keys(CATS),cur=catOf(p),nx=ks[(ks.indexOf(cur)+1)%ks.length];p.tag=nx;savePhotoRec(p);S.mixOpen=true;renderMix();return}
+  if(b.id==='mixTagBtn')return openTags();
   if(b.id==='mixClose')$('mix').classList.remove('on')});
-$('mix').addEventListener('toggle',e=>{if(e.target.id==='mixTags')S.mixOpen=e.target.open},true);
 $('bMix').onclick=openMix;$('bHarm').onclick=openMix;
 
 /* ---------- beta: guardar variantes ---------- */
@@ -1572,6 +1583,18 @@ $('savedList').addEventListener('click',e=>{const b=e.target.closest('button');i
   if(b.dataset.open!==undefined){const i=+b.dataset.open;if(i!==S.ci){S.ci=i;resetComp();after()}return}
   if(b.dataset.unfav!==undefined){const c=S.comps[+b.dataset.unfav];if(!b.classList.contains('warn')){b.classList.add('warn');b.textContent='¿Quitar?';setTimeout(()=>{if(b.isConnected){b.classList.remove('warn');b.textContent='Quitar'}},2500);return}
     c.fav=false;if(/^Guardada \d/.test(c.name)||/^Propuesta ·/.test(c.name)){if(S.comps.length>1){const i=+b.dataset.unfav;S.comps.splice(i,1);if(S.ci>=i&&S.ci>0)S.ci--}}save();syncPanel();renderSaved(true);toast('Quitada de guardadas')}});
+
+/* ---------- beta: marcar tipos ---------- */
+function tagChips(p){const cur=catOf(p);return Object.entries(CATS).map(([k,v])=>`<button data-tset="${p.id}" data-k="${k}" class="${cur===k?'on':''}">${v}${!p.tag&&cur===k?' (auto)':''}</button>`).join('')}
+function openTags(){const L=$('tagsUn').checked?S.photos.filter(p=>!p.tag):S.photos;$('tags').classList.add('on');
+  $('tagsList').innerHTML=L.length?L.map(p=>`<div class="tgc"><img src="${p.turl}" alt="${esc(p.name)}"><div class="chips">${tagChips(p)}</div></div>`).join(''):'<p>Todas las fotos tienen ya su tipo.</p>'}
+$('tagsList').addEventListener('click',e=>{const b=e.target.closest('[data-tset]');if(!b)return;const p=S.byId[b.dataset.tset];if(!p)return;p.tag=b.dataset.k;savePhotoRec(p);b.parentElement.innerHTML=tagChips(p)});
+$('tagsUn').onchange=openTags;
+$('tagsClose').onclick=()=>{$('tags').classList.remove('on');if($('mix').classList.contains('on'))renderMix();syncSel()};
+function drawPh(x,img,f,sx,sy,sw,sh,dx,dy,dw,dh){if(!f.gray){x.drawImage(img,sx,sy,sw,sh,dx,dy,dw,dh);return}
+  const w=Math.max(1,Math.round(Math.abs(dw*(x.getTransform?.().a||1)))),h=Math.max(1,Math.round(Math.abs(dh*(x.getTransform?.().d||1)))),t=mk(w,h),tx=t.getContext('2d');tx.drawImage(img,sx,sy,sw,sh,0,0,w,h);toGray(t);x.drawImage(t,dx,dy,dw,dh)}
+function toGray(cv){const x=cv.getContext('2d'),d=x.getImageData(0,0,cv.width,cv.height),a=d.data;for(let i=0;i<a.length;i+=4){const v=.2126*a[i]+.7152*a[i+1]+.0722*a[i+2];a[i]=a[i+1]=a[i+2]=v}x.putImageData(d,0,0)}
+$('selBox').addEventListener('change',e=>{if(e.target.matches('[data-gray]')){mark();selFrames().forEach(g=>{if(e.target.checked)g.gray=true;else delete g.gray});after()}});
 
 /* ---------- arranque ---------- */
 (async()=>{await migrateStable();loadProjects();loadInv();setTab((()=>{try{return localStorage.getItem('wpb.tab')}catch(e){}})()||'comp');libMsg('');await initTex();syncPanel();updHarm();render();renderLib();
