@@ -507,14 +507,33 @@ async function traerEntorno(c){const co=c.perfil.coords,R2=150,dl=R2/110540,dn=R
   c.perfil.entorno={edificios:bs,fuente:'Catastro',at:Date.now(),lat:co.lat,lon:co.lon};calcHorizonte(c);return bs.length}
 const enPol=(P,x,y)=>{let r=false;for(let a=0,b=P.length-1;a<P.length;b=a++){if((P[a][1]>y)!==(P[b][1]>y)&&x<(P[b][0]-P[a][0])*(y-P[a][1])/(P[b][1]-P[a][1])+P[a][0])r=!r}return r};
 // horizonte desde la ventana (a la altura de su planta): ángulo que tapan los edificios en cada dirección, de 5 en 5 grados
-function calcHorizonte(c){const en=c.perfil.entorno;if(!en){c.perfil.horizonte=null;return}const z=(+c.perfil.planta||0)*ALT_PLANTA+1.5,bins=new Array(72).fill(0);let alto=0;
-  en.edificios.forEach(b=>{if(enPol(b.p,0,0)){alto=Math.max(alto,b.h);return}if(b.h<=z)return;
+function horizonteDesde(en,ox,oy,z,saltarPropio){const bins=new Array(72).fill(0);
+  en.edificios.forEach(b=>{if(saltarPropio&&enPol(b.p,ox,oy))return;if(b.h<=z)return;
     for(let i=0;i<b.p.length;i++){const A=b.p[i],B=b.p[(i+1)%b.p.length],L=Math.hypot(B[0]-A[0],B[1]-A[1]),n=Math.max(1,Math.ceil(L));
-      for(let k=0;k<=n;k++){const x=A[0]+(B[0]-A[0])*k/n,y=A[1]+(B[1]-A[1])*k/n,d=Math.hypot(x,y);if(d<4)continue;
+      for(let k=0;k<=n;k++){const x=A[0]+(B[0]-A[0])*k/n-ox,y=A[1]+(B[1]-A[1])*k/n-oy,d=Math.hypot(x,y);if(d<(saltarPropio?4:1.5))continue;
         const el=deg(Math.atan((b.h-z)/d)),az=(deg(Math.atan2(x,y))+360)%360,w=deg(.6/d);
         for(let a=az-w;a<=az+w+.01;a+=2.5){const i2=Math.round(((a+360)%360)/5)%72;if(el>bins[i2])bins[i2]=el}}}});
-  c.perfil.horizonte={bins:bins.map(v=>Math.round(v)),z,altoPropio:alto,n:en.edificios.length}}
-const horizonEn=az=>{const h=S.casa?.perfil?.horizonte;return h?h.bins[Math.round(((az%360)+360)%360/5)%72]:0};
+  return bins.map(v=>Math.round(v))}
+const pisoXY=c=>c.perfil.piso||{x:0,y:0};
+const alturaVentana=c=>(+c.perfil.planta||0)*ALT_PLANTA+1.5;
+// horizonte general del piso (para el resumen): desde el punto del piso, sin contar su propio edificio
+function calcHorizonte(c){const en=c.perfil.entorno;HV.clear();if(!en){c.perfil.horizonte=null;return}const P=pisoXY(c);
+  const propio=en.edificios.find(b=>enPol(b.p,P.x,P.y));c.perfil.horizonte={bins:horizonteDesde(en,P.x,P.y,alturaVentana(c),true),z:alturaVentana(c),n:en.edificios.length,plantasEdif:propio?Math.round(propio.h/ALT_PLANTA):null}}
+// posición de una ventana en la fachada: desde el piso, en la dirección a la que mira, hasta salir de la huella del edificio
+function fachadaDe(c,azMira){const P=pisoXY(c),en=c.perfil.entorno,dx=Math.sin(rad(azMira)),dy=Math.cos(rad(azMira));const b=en&&en.edificios.find(q=>enPol(q.p,P.x,P.y));if(!b)return {x:P.x,y:P.y};
+  let t=0;while(t<80&&enPol(b.p,P.x+dx*t,P.y+dy*t))t+=.5;return {x:P.x+dx*(t+.3),y:P.y+dy*(t+.3)}}
+const HV=new Map();
+function horizonteVentana(e,a){const c=S.casa;if(!c?.perfil?.entorno)return null;const azMira=(COMPASS.indexOf(e.arriba||'N')*90+{t:0,r:90,b:180,l:270}[a.lado])%360,k=azMira+'|'+(c.perfil.entorno.at)+'|'+JSON.stringify(pisoXY(c))+'|'+(c.perfil.planta||0);
+  if(!HV.has(k)){const F=fachadaDe(c,azMira);HV.set(k,horizonteDesde(c.perfil.entorno,F.x,F.y,alturaVentana(c),false))}return HV.get(k)}
+const horizonEn=(az,e,a)=>{const az5=Math.round(((az%360)+360)%360/5)%72;if(e&&a){const hv=horizonteVentana(e,a);if(hv)return hv[az5]}const h=S.casa?.perfil?.horizonte;return h?h.bins[az5]:0};
+// dibujo del edificio y sus vecinos (solo huellas, sin foto) para tocar dónde está el piso
+function edificiosSvg(c){const en=c.perfil.entorno,P=pisoXY(c),R2=45;let s=`<svg id="cMapa" viewBox="${-R2} ${-R2} ${R2*2} ${R2*2}" style="width:100%;max-width:360px;aspect-ratio:1;background:#FBFAF7;border:1px solid var(--line2);border-radius:12px;touch-action:none">`;
+  const propio=en.edificios.find(b=>enPol(b.p,P.x,P.y));
+  en.edificios.forEach(b=>{if(!b.p.some(([x,y])=>Math.abs(x)<R2*1.5&&Math.abs(y)<R2*1.5))return;const g=Math.min(1,b.h/30);
+    s+=`<polygon points="${b.p.map(([x,y])=>x+','+(-y)).join(' ')}" fill="${b===propio?'#CFE3D6':`rgba(60,70,65,${.12+g*.4})`}" stroke="${b===propio?'#1F6F55':'#6A746E'}" stroke-width="${b===propio?.5:.25}"/>`;
+    const cx=b.p.reduce((a,q)=>a+q[0],0)/b.p.length,cy=b.p.reduce((a,q)=>a+q[1],0)/b.p.length;if(Math.abs(cx)<R2&&Math.abs(cy)<R2)s+=`<text x="${cx}" y="${-cy}" font-size="2.6" text-anchor="middle" dominant-baseline="central" fill="#26302B" pointer-events="none">${Math.round(b.h/ALT_PLANTA)}</text>`});
+  s+=`<circle cx="${P.x}" cy="${-P.y}" r="1.6" fill="#C2542C" stroke="#fff" stroke-width=".5"/><text x="${-R2+2}" y="${-R2+5}" font-size="3.5" font-weight="700" fill="#24312C">N ↑</text>`;
+  return s+'</svg>'}
 const RUMBO=a=>['norte','noreste','este','sureste','sur','suroeste','oeste','noroeste'][Math.round(a/45)%8];
 function horizonteSvg(h){const W=300,H2=70,max=Math.max(30,...h.bins);let s=`<svg viewBox="0 0 ${W} ${H2+16}" style="width:100%">`;
   h.bins.forEach((v,i)=>{const x=i*W/72,bh=v/max*H2;if(v>0)s+=`<rect x="${x}" y="${H2-bh}" width="${W/72-.6}" height="${bh}" fill="#8A9590"/>`});
@@ -544,7 +563,7 @@ function relojDe(t,lon,mes){const off=-new Date(new Date().getFullYear(),mes,21,
 const NIN={t:{x:0,y:1},b:{x:0,y:-1},l:{x:1,y:0},r:{x:-1,y:0}};
 // dirección horizontal del rayo de sol en el plano (unidad) para un acimut dado
 function rayo(e,az){const th=rad(az+180-COMPASS.indexOf(e.arriba||'N')*90);return {x:Math.sin(th),y:-Math.cos(th)}}
-function entraSol(e,a,sp){if(sp.alt<=Math.max(1,+a.obst||0,horizonEn(sp.az)))return false;const r=rayo(e,sp.az),n=NIN[a.lado];return r.x*n.x+r.y*n.y>.05}
+function entraSol(e,a,sp){if(sp.alt<=Math.max(1,+a.obst||0,horizonEn(sp.az,e,a)))return false;const r=rayo(e,sp.az),n=NIN[a.lado];return r.x*n.x+r.y*n.y>.05}
 // horas de sol directo de una ventana en una estación, con la franja en hora de reloj
 function horasSol(e,a,est){const c=coordsCasa();if(!c)return null;const E2=ESTACIONES[est];let n=0,t0=null,t1=null;
   for(let t=0;t<24;t+=.25){if(entraSol(e,a,solPos(c.lat,E2.dia,t))){n+=.25;if(t0===null)t0=t;t1=t+.25}}
@@ -1137,7 +1156,8 @@ function renderCasa(){
         <div id="cRes" class="list" style="gap:6px"></div>
         ${c.perfil.coords?`<div class="between" style="font-size:13px"><span>Planta del piso</span><select id="cPlanta" style="height:38px;border:1px solid var(--line2);border-radius:10px;padding:0 8px;background:#fff">${Array.from({length:16},(_,k)=>`<option value="${k}"${k===(+c.perfil.planta||0)?' selected':''}>${k?k+'ª':'Baja'}</option>`).join('')}</select></div>
         <div class="list" style="background:#F3F5F2;border-radius:14px;padding:12px;gap:6px"><b style="font-size:13px">Edificios del entorno</b>
-          ${c.perfil.horizonte?`<div style="font-size:12px;line-height:1.45">${c.perfil.horizonte.n} edificios del Catastro en 150 m. ${(()=>{const b=c.perfil.horizonte.bins,mx=Math.max(...b);return mx?`Tapan hasta ${mx}° hacia el ${RUMBO(b.indexOf(mx)*5)} (vistos desde la planta ${+c.perfil.planta?c.perfil.planta+'ª':'baja'}).`:'Desde tu planta no tapan el sol.'})()}</div>${horizonteSvg(c.perfil.horizonte)}<div class="hint" style="font-size:11px">Altura del sol que tapan los edificios en cada dirección. Se usa en las horas de sol y en la luz de las plantas. El terreno no se tiene en cuenta.</div>`:'<div class="hint" style="font-size:12px">Trae del Catastro las huellas y plantas de los edificios de alrededor para que el sol tenga en cuenta lo que tapan. No se descarga ninguna foto aérea.</div>'}
+          ${c.perfil.horizonte?`<div style="font-size:12px;line-height:1.45">${c.perfil.horizonte.n} edificios del Catastro en 150 m. ${(()=>{const b=c.perfil.horizonte.bins,mx=Math.max(...b);return mx?`Tapan hasta ${mx}° hacia el ${RUMBO(b.indexOf(mx)*5)} (vistos desde la planta ${+c.perfil.planta?c.perfil.planta+'ª':'baja'}).`:'Desde tu planta no tapan el sol.'})()}</div><div style="font-size:12px;font-weight:600;margin-top:4px">Dónde está tu piso en el edificio</div><div class="hint" style="font-size:11px">Toca en el dibujo la parte del edificio donde está tu piso (el punto rojo). Los números son las plantas de cada edificio. Cada ventana calcula el sol desde su fachada, también si da a un patio.</div>${edificiosSvg(c)}
+          <div style="font-size:12px;font-weight:600;margin-top:4px">Lo que tapan desde tu piso</div>${horizonteSvg(c.perfil.horizonte)}<div class="hint" style="font-size:11px">Altura del sol que tapan los edificios en cada dirección. Se usa en las horas de sol y en la luz de las plantas. El terreno no se tiene en cuenta.</div>`:'<div class="hint" style="font-size:12px">Trae del Catastro las huellas y plantas de los edificios de alrededor para que el sol tenga en cuenta lo que tapan. No se descarga ninguna foto aérea.</div>'}
           <button class="btn" id="cEnt">${c.perfil.horizonte?'Actualizar edificios':'Traer edificios del Catastro'}</button></div>`:''}
         <label class="row" style="font-size:13px;gap:8px"><input type="checkbox" id="cMasc" ${c.perfil.mascotas?'checked':''}> Hay perros o gatos en casa (avisa de plantas tóxicas)</label>
         <div class="hint" style="font-size:12px">${c.perfil.coords?'Con esta ubicación se calculan las horas de sol de cada ventana y la luz de las plantas.':'Sin ubicación, la luz se estima solo por la orientación de las ventanas.'}</div></div>
@@ -1162,7 +1182,8 @@ function renderCasa(){
     else el.onchange=()=>{k[f]=el.value;if(f==='via'&&el.value==='pared')k.seVen=false;save();render()}})});
   $('cSel').onchange=ev=>{const v=ev.target.value;save();if(v==='+'){const n=normCasa({id:uid(),v:1,nombre:'Casa '+(S.casas.length+1),espacios:[nuevoEspacio('Salón','salon')],conexiones:[]});S.casa=n;S.ei=0;save();toast('Casa nueva creada')}else{const n=loadCasa(v);if(n){S.casa=n;S.ei=0}}S.sel=null;render();save()};
   const entorno=async()=>{try{toast('Pidiendo edificios al Catastro…');const n=await traerEntorno(c);save();render();toast(n+' edificios del entorno guardados')}catch(x){toast('El Catastro no respondió ('+x.message+'). Puedes reintentarlo o marcar los edificios a mano en cada ventana.')}};
-  const setCoords=(lat,lon,n,rc)=>{if(!isFinite(lat)||!isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180){toast('No entiendo esa ubicación');return}c.perfil.coords={lat:Math.round(lat*1e5)/1e5,lon:Math.round(lon*1e5)/1e5};c.perfil.ubicacion=n?String(n).split(',').slice(0,3).join(','):null;if(rc)c.perfil.catastro=rc;c.perfil.fuente=c.perfil.fuente||'manual';c.perfil.entorno=null;c.perfil.horizonte=null;save();render();toast('Ubicación guardada');entorno()};
+  const setCoords=(lat,lon,n,rc)=>{if(!isFinite(lat)||!isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180){toast('No entiendo esa ubicación');return}c.perfil.coords={lat:Math.round(lat*1e5)/1e5,lon:Math.round(lon*1e5)/1e5};c.perfil.ubicacion=n?String(n).split(',').slice(0,3).join(','):null;if(rc)c.perfil.catastro=rc;c.perfil.fuente=c.perfil.fuente||'manual';c.perfil.entorno=null;c.perfil.horizonte=null;c.perfil.piso=null;save();render();toast('Ubicación guardada');entorno()};
+  $('cMapa')&&($('cMapa').onpointerdown=ev=>{const sv=$('cMapa'),pt=sv.createSVGPoint();pt.x=ev.clientX;pt.y=ev.clientY;const q=pt.matrixTransform(sv.getScreenCTM().inverse());c.perfil.piso={x:Math.round(q.x*10)/10,y:Math.round(-q.y*10)/10};calcHorizonte(c);save();render()});
   $('cPlanta')&&($('cPlanta').onchange=ev=>{c.perfil.planta=+ev.target.value;calcHorizonte(c);save();render()});$('cEnt')&&($('cEnt').onclick=entorno);
   $('cMasc').onchange=ev=>{c.perfil.mascotas=ev.target.checked;save();render()};
   const buscar=async()=>{const q=$('cCoords').value,box=$('cRes');if(!q.trim()){toast('Escribe una dirección, una referencia catastral o unas coordenadas');return}box.innerHTML='<div class="hint">Buscando…</div>';
