@@ -169,6 +169,9 @@ const CAT={
   lampara:{n:'Lámpara de pie',w:40,d:40,h:160,k:'lamp',g:'Luz'},
   lectura:{n:'Lámpara de lectura',w:35,d:35,h:150,k:'lamp',read:1,g:'Luz'},
   sobremesa:{n:'Lámpara de mesa',w:25,d:25,h:50,k:'lamp',small:1,g:'Luz'},
+  techo:{n:'Lámpara de techo',w:50,d:50,h:30,k:'lamp',air:'techo',g:'Luz'},
+  lampcolg:{n:'Lámpara colgante',w:45,d:45,h:90,k:'lamp',air:'techo',g:'Luz'},
+  aplique:{n:'Aplique de pared',w:25,d:15,h:25,k:'lamp',air:'pared',g:'Luz'},
   alfombra:{n:'Alfombra',w:240,d:170,h:1,k:'rug',g:'Textil y decoración'},
   cortina:{n:'Cortina',w:200,d:12,h:250,k:'curtain',g:'Textil y decoración'},
   planta:{n:'Planta',w:40,d:40,h:120,k:'plant',g:'Plantas'},
@@ -275,6 +278,10 @@ function boot(){
 
 /* ---------- geometría (cm) ---------- */
 const CI=i=>CAT[i.t];
+// objetos que no ocupan suelo: alfombras, cortinas y luces colgadas del techo o de la pared
+const libre=i=>['rug','curtain'].includes(CI(i).k)||!!CI(i).air;
+// altura a la que empieza el objeto: lámparas de techo cuelgan del techo, apliques a 170 cm salvo que se diga otra cosa
+const zOf=(e,i)=>CI(i).air==='techo'?Math.max(0,e.H-i.h):CI(i).air==='pared'?(+i.z||170):0;
 const eff=i=>i.rot%180?{w:i.d,d:i.w}:{w:i.w,d:i.d};
 function box(i){const e=eff(i);return {x0:i.x,y0:i.y,x1:i.x+e.w,y1:i.y+e.d}}
 function ctr(i){const b=box(i);return {x:(b.x0+b.x1)/2,y:(b.y0+b.y1)/2}}
@@ -302,8 +309,8 @@ function swingBox(e,a){const b=openBox(e,a),r=a.ancho;return a.lado==='t'?{x0:b.
 // distancia de un mueble a una pared
 function wallDist(e,b,side){return side==='t'?b.y0:side==='b'?e.W-b.y1:side==='l'?b.x0:e.L-b.x1}
 function lum(hex){const m=/^#?([0-9a-f]{6})$/i.exec(hex||'');if(!m)return .7;const n=parseInt(m[1],16),r=(n>>16&255)/255,g=(n>>8&255)/255,b=(n&255)/255;return .2126*r+.7152*g+.0722*b}
-function weight(i){const e=eff(i),c=CI(i);if(c.k==='rug'||c.k==='fixed')return 0;return e.w*e.d*Math.max(i.h,20)*(1+(1-lum(i.color||KC[c.k].bg))*.6)}
-const nm=i=>(i.nombre||CI(i).n);
+function weight(i){const e=eff(i),c=CI(i);if(c.k==='rug'||c.k==='fixed'||c.air)return 0;return e.w*e.d*Math.max(i.h,20)*(1+(1-lum(i.color||KC[c.k].bg))*.6)}
+const nm=i=>(i.nombre||(i.esp&&typeof ESP!=='undefined'&&ESP[i.esp]?ESP[i.esp].n.split(' (')[0]:CI(i).n));
 const nml=i=>nm(i).toLowerCase();
 
 /* ---------- ambiente del espacio (lo usará el módulo de plantas) ---------- */
@@ -326,7 +333,7 @@ function rules(e){
   const all=e.items.filter(i=>i.st!=='quitar'),out=[];
   const of=k=>all.filter(i=>CI(i).k===k),one=t=>all.find(i=>i.t===t);
   const add=(id,title,view,ref,val,st,msg,ids)=>out.push({id,title,view,ref,val,st,msg,ids:ids||[]});
-  const solid=all.filter(i=>!['rug','curtain'].includes(CI(i).k)),OUT=outCells(e);
+  const solid=all.filter(i=>!libre(i)),OUT=outCells(e);
   {const fuera=solid.filter(i=>OUT.some(o=>overlap(box(i),o)));if(OUT.length)add('fuera','Todo dentro de la habitación','Planta','nada fuera de la forma real',fuera.length?fuera.length+' fuera':'bien',fuera.length?'bad':'ok',fuera.length?nm(fuera[0])+(fuera.length>1?' y '+(fuera.length-1)+' más':'')+' queda fuera de la forma real del espacio (zona rayada).':'Todos los muebles caben en la forma real.',fuera.map(i=>i.id))}
   // 1 · puertas y huecos: paso de entrada y barrido
   e.aberturas.filter(a=>a.tipo!=='ventana').forEach((a,n)=>{
@@ -356,7 +363,11 @@ function rules(e){
     add('tv','Distancia a la tele','Planta','1,5–2,5 × diagonal ('+inch+'″)',fmt(d/100,2)+' m',d>=lo&&d<=hi?'ok':d>=lo*.85&&d<=hi*1.15?'warn':'bad',d>=lo&&d<=hi?'Distancia cómoda para una tele de '+inch+'″.':d<lo?'Demasiado cerca para '+inch+'″: aléjala hasta '+fmt(lo/100,1)+' m o más.':'Demasiado lejos para '+inch+'″: acércala a menos de '+fmt(hi/100,1)+' m.',[sofa.id,tv.id])}
   if(rug){const ss=[...seats,...of('chair')].filter(i=>gap(box(i),box(rug))<80),on=ss.filter(i=>inside(frontPt(i),box(rug)));if(ss.length)add('rug','Alfombra bajo los asientos','Planta','patas delanteras encima',on.length+' de '+ss.length,on.length===ss.length?'ok':on.length?'warn':'bad',on.length===ss.length?'La alfombra une la zona.':'La alfombra flota: amplíala o acerca los asientos para que pisen sus patas delanteras.',[rug.id,...ss.filter(i=>!on.includes(i)).map(i=>i.id)])}
   // 4 · luz
-  const lamps=of('lamp');
+  const lamps=of('lamp').filter(l=>CI(l).air!=='techo'),techos=of('lamp').filter(l=>CI(l).air==='techo');
+  {const dt=of('dining')[0];if(dt){const c0=ctr(dt),best=techos.map(l=>({l,d:dist(ctr(l),c0)})).sort((a,b)=>a.d-b.d)[0],baja=best?e.H-best.l.h-dt.h:0;
+    add('lmesa','Luz sobre la mesa','Planta + alzado','colgante centrada, 65–90 cm sobre la mesa',best?fmt(best.d)+' cm del centro · '+fmt(baja)+' cm sobre la mesa':'sin lámpara de techo',
+      !best?'warn':best.d<=30&&baja>=60&&baja<=95?'ok':best.d<=60?'warn':'bad',
+      !best?'Una lámpara colgante centrada sobre la mesa la convierte en el centro de la zona de comer.':best.d>30?'Centra la lámpara sobre la mesa (ahora está a '+fmt(best.d)+' cm del centro).':baja<60?'Cuelga demasiado baja: déjala a 65–90 cm sobre la mesa para no tapar la vista.':baja>95?'Cuelga muy alta: bájala a 65–90 cm sobre la mesa para que ilumine y recoja la zona.':'Bien centrada y a buena altura.',[dt.id,...(best?[best.l.id]:[])])}}
   if(!['bano','cocina','pasillo','entrada','terraza'].includes(e.tipo)&&all.filter(i=>CI(i).k!=='fixed').length>2){let spread=0;if(lamps.length){const xs=lamps.map(l=>ctr(l).x),ys=lamps.map(l=>ctr(l).y);spread=Math.max((Math.max(...xs)-Math.min(...xs))/e.L,(Math.max(...ys)-Math.min(...ys))/e.W)}
     add('luz','Iluminación en triángulo','Planta + alzado','3 puntos repartidos',lamps.length+(lamps.length===1?' punto':' puntos'),lamps.length>=3&&spread>=.4?'ok':lamps.length>=3?'warn':'bad',lamps.length<3?'Solo hay '+lamps.length+(lamps.length===1?' punto':' puntos')+' de luz además del techo. Añade lámparas a distintas alturas en lados opuestos.':spread<.4?'Las lámparas están agrupadas: reparte alguna al otro lado.':'Luz bien repartida.',lamps.map(l=>l.id))}
   const lect=all.find(i=>CI(i).read);if(lect&&seats.length){const near=seats.reduce((m,s)=>{const d=gap(box(lect),box(s));return !m||d<m.d?{s,d}:m},null);
@@ -400,13 +411,121 @@ function rules(e){
   const ig=new Set(e.ignorar||[]);out.forEach(r=>{r.off=ig.has(r.id)||ig.has(r.id.split(':')[0])});
   return out}
 /* ---------- plantas: luz, maceta y armonía ---------- */
-const LUZ={baja:'Poca luz',media:'Luz media',alta:'Mucha luz'};const MACETAS=['','terracota','cerámica esmaltada','plástico','fibra natural','metal','madera','cemento'];
+const LUZ={baja:'Poca luz',media:'Luz media',alta:'Mucha luz'};
+// estilo de planta: silueta y tamaño de hoja (la textura que aporta al conjunto)
+const PEST={erguida:{n:'Erguida (sansevieria, cactus)',hoja:'fina',sil:'vertical'},frondosa:{n:'Frondosa (ficus, calathea)',hoja:'media',sil:'redonda'},
+  escultural:{n:'Hoja grande (monstera, strelitzia)',hoja:'grande',sil:'abierta'},palmera:{n:'Palmera / hoja fina (kentia, areca)',hoja:'fina',sil:'abierta'},
+  colgante:{n:'Colgante (pothos, cinta)',hoja:'media',sil:'cascada'},suculenta:{n:'Suculenta (aloe, crasas)',hoja:'carnosa',sil:'baja'}};
+const luzPide=i=>i.luz||({suculenta:'alta',erguida:'media',palmera:'media',escultural:'media',frondosa:'media',colgante:'media'}[i.estilo]||'media');
+const pEst=i=>PEST[i.estilo]?i.estilo:i.t==='colgante'?'colgante':i.t==='plantap'?'suculenta':'frondosa';
+// composición de plantas: grupos (a menos de 90 cm entre sí), alturas en escalón, número impar, mezcla de hojas y macetas que se repiten
+function plantasComp(e,all){const ps=all.filter(i=>CI(i).k==='plant');if(ps.length<2)return null;
+  const grupos=[],vis=new Set();ps.forEach(p=>{if(vis.has(p.id))return;const g=[],q=[p];vis.add(p.id);while(q.length){const a=q.pop();g.push(a);ps.forEach(b=>{if(!vis.has(b.id)&&gap(box(a),box(b))<90){vis.add(b.id);q.push(b)}})}grupos.push(g)});
+  const avisos=[];let mal=0;
+  grupos.filter(g=>g.length>=2).forEach(g=>{const hs=g.map(i=>i.h).sort((a,b)=>a-b),nm2=g.map(nml).join(', ');
+    if(hs.at(-1)/hs[0]<1.35){avisos.push(`Grupo ${nm2}: alturas parecidas; combina una alta, una media y una baja (en escalón).`);mal++}
+    if(g.length===2||g.length===4)avisos.push(`Grupo ${nm2}: ${g.length} plantas; los grupos de 3 (o 1 y 5) se ven más naturales.`);
+    const hojas=new Set(g.map(i=>PEST[pEst(i)].hoja));if(hojas.size===1&&g.length>=3){avisos.push(`Grupo ${nm2}: todas con hoja ${[...hojas][0]}; mezcla una hoja grande con otra fina para dar textura.`);mal++}
+    const sps=g.filter(espDe);if(sps.length>=2){const r=sps.map(i=>espDe(i).riego),lo=Math.max(...sps.map(i=>espDe(i).luz[0])),hi=Math.min(...sps.map(i=>espDe(i).luz[1]));
+      if(lo>hi){const a=sps.find(i=>espDe(i).luz[1]<lo),b2=sps.find(i=>espDe(i).luz[0]===lo);avisos.push(`${nml(a)} y ${nml(b2)} no pueden compartir sitio: una pide ${BANDA[espDe(a).luz[1]]} luz y la otra ${BANDA[lo]}.`);mal+=2}
+      if(Math.max(...r)-Math.min(...r)>=2){avisos.push(`Riego muy distinto en el grupo (${sps.filter(i=>espDe(i).riego===0).map(nml).join(', ')} pide poco; ${sps.filter(i=>espDe(i).riego===2).map(nml).join(', ')} mucho): juntas sí, pero nunca en la misma maceta o jardinera.`)}
+      if(sps.filter(i=>espDe(i).hum===2).length>=2&&!avisos.length)avisos.push('')}
+    const mac=new Set(g.map(i=>i.maceta).filter(Boolean));if(mac.size>2){avisos.push(`Grupo ${nm2}: ${mac.size} macetas distintas; repite material o color para que se lean como un conjunto.`);mal++}});
+  {const wl=hsl(e.color||'#EBE6DC')?.l??.8,osc=ps.filter(i=>espDe(i)?.tono==='oscuro'||(!espDe(i)&&i.color&&(hsl(i.color)?.l??.5)<.3));if(wl<.35&&osc.length){avisos.push(`Pared oscura y ${osc.map(nml).join(', ')} de verde oscuro: se pierden; usa verde claro o variegado, o una maceta clara.`);mal++}}
+  const mov=ps.filter(i=>i.st==='mover'&&i.h>=120);if(mov.length>=2){avisos.push(`${mov.length} plantas grandes para mover: deja fijas las grandes y mueve solo las pequeñas.`);mal++}
+  const est=new Set(ps.map(pEst));if(est.size>3&&ps.length<=6){avisos.push(`${est.size} estilos de planta distintos para ${ps.length} plantas: repite 2 o 3 para que haya un hilo.`);mal++}
+  const sueltas=grupos.filter(g=>g.length===1).length;if(ps.length>=4&&sueltas===ps.length){avisos.push('Todas las plantas están sueltas: agrupar 2–3 cerca de la ventana da más efecto que repartirlas.');}
+  const av=avisos.filter(Boolean);return {st:mal>=2?'bad':av.length?'warn':'ok',avisos:av,grupos:grupos.length}}const MACETAS=['','terracota','cerámica esmaltada','plástico','fibra natural','metal','madera','cemento'];
 // luz estimada en el punto: ventana más cercana, su orientación (hemisferio norte: sur > este/oeste > norte) y la distancia
-function luzEn(e,p){let best=null;e.aberturas.filter(a=>a.tipo==='ventana').forEach(a=>{const b=openBox(e,a),q={x:(b.x0+b.x1)/2,y:(b.y0+b.y1)/2},d=dist(p,q),o=compassOf(e,a.lado),base=o==='S'?3:o==='N'?1:2,k=base-(d>250?2:d>110?1:0)+(a.ancho>=160?.5:0);if(!best||k>best.k)best={k,d,o,a}});
-  if(!best)return {nivel:'baja',txt:'sin ventana'};const n=best.k>=2.5?'alta':best.k>=1.5?'media':'baja';return {nivel:n,txt:`ventana ${CNAME[best.o]} a ${fmt(best.d/100,1)} m`}}
+
+/* ---------- fichas de especie (valores orientativos de horticultura general; ver estudio de plantas) ----------
+   luz: [mín, máx] 0 baja · 1 media · 2 alta; sol: horas de sol directo que tolera; tmin: mínima nocturna ºC;
+   hum: 0 baja · 1 media · 2 alta; riego: 0 poco · 1 medio · 2 mucho; est: estilo (PEST); tono del verde; h: altura adulta en interior;
+   tox: tóxica para mascotas; mueve: tolera cambios de sitio */
+const ESP={
+ zamioculca:{n:'Zamioculca',luz:[0,1],sol:1,tmin:12,hum:0,riego:0,est:'erguida',tono:'oscuro',h:80,tox:1,mueve:1},
+ sansevieria:{n:'Sansevieria',luz:[0,2],sol:4,tmin:10,hum:0,riego:0,est:'erguida',tono:'variegado',h:90,tox:1,mueve:1},
+ aspidistra:{n:'Aspidistra',luz:[0,0],sol:0,tmin:5,hum:0,riego:1,est:'frondosa',tono:'oscuro',h:70,tox:0,mueve:1},
+ potos:{n:'Potos',luz:[0,1],sol:1,tmin:15,hum:1,riego:1,est:'colgante',tono:'variegado',h:150,tox:1,mueve:1},
+ filodendro:{n:'Filodendro trepador',luz:[0,1],sol:1,tmin:15,hum:1,riego:1,est:'colgante',tono:'claro',h:120,tox:1,mueve:1},
+ cinta:{n:'Cinta (Chlorophytum)',luz:[0,1],sol:1,tmin:7,hum:1,riego:1,est:'colgante',tono:'variegado',h:40,tox:0,mueve:1},
+ espatifilo:{n:'Espatifilo',luz:[0,1],sol:0,tmin:15,hum:2,riego:2,est:'frondosa',tono:'oscuro',h:60,tox:1,mueve:1},
+ chamaedorea:{n:'Chamaedorea (palmera de salón)',luz:[0,1],sol:0,tmin:13,hum:1,riego:1,est:'palmera',tono:'claro',h:130,tox:0,mueve:1},
+ kentia:{n:'Kentia',luz:[1,1],sol:1,tmin:10,hum:1,riego:1,est:'palmera',tono:'oscuro',h:200,tox:0,mueve:1},
+ areca:{n:'Areca',luz:[1,2],sol:2,tmin:13,hum:1,riego:1,est:'palmera',tono:'claro',h:180,tox:0,mueve:1},
+ dracena:{n:'Dracena marginata',luz:[1,1],sol:1,tmin:12,hum:0,riego:0,est:'palmera',tono:'oscuro',h:180,tox:1,mueve:1},
+ calathea:{n:'Calathea',luz:[1,1],sol:0,tmin:16,hum:2,riego:2,est:'frondosa',tono:'variegado',h:60,tox:0,mueve:0},
+ helecho:{n:'Helecho de Boston',luz:[1,1],sol:0,tmin:13,hum:2,riego:2,est:'palmera',tono:'claro',h:60,tox:0,mueve:1},
+ alocasia:{n:'Alocasia',luz:[1,1],sol:0,tmin:16,hum:2,riego:2,est:'escultural',tono:'oscuro',h:120,tox:1,mueve:0},
+ anturio:{n:'Anturio',luz:[1,1],sol:0,tmin:16,hum:2,riego:1,est:'frondosa',tono:'oscuro',h:50,tox:1,mueve:1},
+ begonia:{n:'Begonia maculata',luz:[1,1],sol:0,tmin:15,hum:2,riego:1,est:'frondosa',tono:'variegado',h:80,tox:1,mueve:1},
+ orquidea:{n:'Orquídea (Phalaenopsis)',luz:[1,1],sol:0,tmin:16,hum:1,riego:1,est:'frondosa',tono:'claro',h:45,tox:0,mueve:1},
+ pilea:{n:'Pilea',luz:[1,1],sol:1,tmin:12,hum:1,riego:1,est:'frondosa',tono:'claro',h:30,tox:0,mueve:1},
+ peperomia:{n:'Peperomia',luz:[1,1],sol:1,tmin:13,hum:1,riego:0,est:'suculenta',tono:'oscuro',h:25,tox:0,mueve:1},
+ hiedra:{n:'Hiedra',luz:[1,1],sol:1,tmin:5,hum:1,riego:1,est:'colgante',tono:'oscuro',h:100,tox:1,mueve:1},
+ tradescantia:{n:'Tradescantia',luz:[1,2],sol:2,tmin:12,hum:1,riego:1,est:'colgante',tono:'variegado',h:40,tox:1,mueve:1},
+ monstera:{n:'Monstera',luz:[1,2],sol:2,tmin:13,hum:1,riego:1,est:'escultural',tono:'oscuro',h:180,tox:1,mueve:1},
+ ficus:{n:'Ficus elastica',luz:[1,2],sol:2,tmin:12,hum:0,riego:1,est:'frondosa',tono:'oscuro',h:180,tox:1,mueve:1},
+ lyrata:{n:'Ficus lyrata',luz:[2,2],sol:3,tmin:13,hum:1,riego:1,est:'escultural',tono:'oscuro',h:200,tox:1,mueve:0},
+ strelitzia:{n:'Strelitzia (ave del paraíso)',luz:[2,2],sol:6,tmin:10,hum:1,riego:1,est:'escultural',tono:'claro',h:200,tox:1,mueve:1},
+ aeonium:{n:'Aeonium y suculentas canarias',luz:[2,2],sol:8,tmin:5,hum:0,riego:0,est:'suculenta',tono:'claro',h:40,tox:0,mueve:1},
+ aloe:{n:'Aloe',luz:[2,2],sol:5,tmin:7,hum:0,riego:0,est:'suculenta',tono:'gris',h:40,tox:1,mueve:1},
+ jade:{n:'Árbol de jade (Crassula)',luz:[2,2],sol:5,tmin:7,hum:0,riego:0,est:'suculenta',tono:'oscuro',h:60,tox:1,mueve:1},
+ cactus:{n:'Cactus',luz:[2,2],sol:8,tmin:5,hum:0,riego:0,est:'erguida',tono:'gris',h:60,tox:0,mueve:1},
+ yuca:{n:'Yuca',luz:[2,2],sol:6,tmin:7,hum:0,riego:0,est:'erguida',tono:'claro',h:180,tox:1,mueve:1},
+ beaucarnea:{n:'Pata de elefante (Beaucarnea)',luz:[2,2],sol:6,tmin:7,hum:0,riego:0,est:'palmera',tono:'claro',h:120,tox:0,mueve:1},
+ olivo:{n:'Olivo',luz:[2,2],sol:8,tmin:0,hum:0,riego:0,est:'frondosa',tono:'gris',h:150,tox:0,mueve:1},
+ aromaticas:{n:'Aromáticas (albahaca, romero)',luz:[2,2],sol:6,tmin:10,hum:0,riego:1,est:'frondosa',tono:'claro',h:35,tox:0,mueve:1}};
+const BANDA=['baja','media','alta'],HUMN=['baja','media','alta'],RIEGO=['poco','medio','mucho'],TONO={oscuro:'#2F5233',claro:'#7FB069',variegado:'#A3C47A',gris:'#8FA39A'};
+const espDe=i=>ESP[i.esp]||null;
+const buscaEsp=t=>{const q=String(t||'').toLowerCase();if(!q)return null;return Object.keys(ESP).find(k=>q.includes(k)||ESP[k].n.toLowerCase().split(/[ (]/)[0]===q.split(' ')[0])||null};
+// humedad del punto: la de la habitación (costa ~60 % = media), más el vapor de ducha o fregadero cerca, menos el aire seco de calefacción o aire acondicionado
+function humEn(e,i){const amb=ambiente(e);let h=amb.humedad==='alta'?2:1;if(e.items.some(s=>s.st!=='quitar'&&CI(s).src==='agua'&&gap(box(s),box(i))<80))h=2;
+  const seco=e.items.find(s=>s.st!=='quitar'&&['calor','aire'].includes(CI(s).src)&&gap(box(s),box(i))<100);if(seco)h=Math.max(0,h-1);return {h,seco}}
+// horas de sol directo que caen sobre la planta (su centro dentro de la mancha de sol), por estación
+function solSobre(e,i){const c=coordsCasa();if(!c)return null;const p=ctr(i),out={};
+  const dentro=(P,q)=>{let r=false;for(let a=0,b=P.length-1;a<P.length;b=a++){if((P[a].y>q.y)!==(P[b].y>q.y)&&q.x<(P[b].x-P[a].x)*(q.y-P[a].y)/(P[b].y-P[a].y)+P[a].x)r=!r}return r};
+  Object.keys(ESTACIONES).forEach(k=>{let n=0;for(let t=5;t<21;t+=.5){if(e.aberturas.some(a=>a.tipo==='ventana'&&(()=>{const P=manchaSol(e,a,k,t);return P&&dentro(P,p)})()))n+=.5}out[k]=n});return out}
+// especies que encajan en un punto: luz, humedad y sol directo
+function encajanEn(e,i){const L=luzEn(e,ctr(i)),b=BANDA.indexOf(L.nivel),hu=humEn(e,i).h,ss=solSobre(e,i),smax=ss?Math.max(...Object.values(ss)):0;
+  return Object.keys(ESP).filter(k=>{const s=ESP[k];return b>=s.luz[0]&&b<=s.luz[1]&&hu>=s.hum&&smax<=s.sol+.5&&s.h<=e.H-20&&!(S.casa?.perfil?.mascotas&&s.tox)})}
+/* ---------- sol: trayectoria calculada en el propio iPad con la latitud y longitud de la casa ---------- */
+const ESTACIONES={invierno:{n:'Invierno (21 dic)',dia:355,mes:11},primavera:{n:'Primavera y otoño (21 mar)',dia:80,mes:2},verano:{n:'Verano (21 jun)',dia:172,mes:5}};
+const OBST={0:'Nada enfrente',15:'Algo bajo (árboles, casas bajas)',30:'Edificio a media altura',45:'Edificio alto o cerca'};
+const rad=d=>d*Math.PI/180,deg=r=>r*180/Math.PI;
+// posición del sol a una hora solar t (0–24) en el día del año n: altura y acimut (0 = norte, 90 = este)
+function solPos(lat,n,t){const dec=rad(23.44*Math.sin(rad(360/365*(284+n)))),H=rad(15*(t-12)),f=rad(lat);
+  const alt=Math.asin(Math.sin(f)*Math.sin(dec)+Math.cos(f)*Math.cos(dec)*Math.cos(H)),az=(deg(Math.atan2(Math.sin(H),Math.cos(H)*Math.sin(f)-Math.tan(dec)*Math.cos(f)))+180+360)%360;return {alt:deg(alt),az}}
+const coordsCasa=()=>{const c=S.casa?.perfil?.coords;return c&&isFinite(c.lat)&&isFinite(c.lon)?c:null};
+// hora de reloj a partir de la hora solar (sin ecuación del tiempo: ±15 min)
+function relojDe(t,lon,mes){const off=-new Date(new Date().getFullYear(),mes,21,12).getTimezoneOffset()/60;let h=t-lon/15+off;h=(h%24+24)%24;const hh=Math.floor(h),mm=Math.round((h-hh)*60/15)*15;return String(hh+(mm===60?1:0)).padStart(2,'0')+':'+String(mm%60).padStart(2,'0')}
+const NIN={t:{x:0,y:1},b:{x:0,y:-1},l:{x:1,y:0},r:{x:-1,y:0}};
+// dirección horizontal del rayo de sol en el plano (unidad) para un acimut dado
+function rayo(e,az){const th=rad(az+180-COMPASS.indexOf(e.arriba||'N')*90);return {x:Math.sin(th),y:-Math.cos(th)}}
+function entraSol(e,a,sp){if(sp.alt<=Math.max(1,+a.obst||0))return false;const r=rayo(e,sp.az),n=NIN[a.lado];return r.x*n.x+r.y*n.y>.05}
+// horas de sol directo de una ventana en una estación, con la franja en hora de reloj
+function horasSol(e,a,est){const c=coordsCasa();if(!c)return null;const E2=ESTACIONES[est];let n=0,t0=null,t1=null;
+  for(let t=0;t<24;t+=.25){if(entraSol(e,a,solPos(c.lat,E2.dia,t))){n+=.25;if(t0===null)t0=t;t1=t+.25}}
+  return {h:n,txt:n?`${fmt(n,1)} h · ${relojDe(t0,c.lon,E2.mes)}–${relojDe(t1,c.lon,E2.mes)}`:'sin sol directo'}}
+// mancha de sol en el suelo: la ventana proyectada por el rayo (polígono en cm del plano)
+function manchaSol(e,a,est,t){const c=coordsCasa();if(!c)return null;const sp=solPos(c.lat,ESTACIONES[est].dia,t);if(!entraSol(e,a,sp))return null;
+  const r=rayo(e,sp.az),k=1/Math.tan(rad(sp.alt)),b=openBox(e,a),z0=+a.antepecho||0,z1=Math.min(e.H,z0+(+a.alto||120)),P=(x,y,z)=>({x:x+r.x*z*k,y:y+r.y*z*k});
+  return [P(b.x0,b.y0,z0),P(b.x1,b.y1,z0),P(b.x1,b.y1,z1),P(b.x0,b.y0,z1)]}
+const solUI=()=>S.sol||(S.sol={ver:false,est:'invierno',t:11});
+function luzEn(e,p){let best=null;const cs=coordsCasa();e.aberturas.filter(a=>a.tipo==='ventana').forEach(a=>{const b=openBox(e,a),q={x:(b.x0+b.x1)/2,y:(b.y0+b.y1)/2},d=dist(p,q),o=compassOf(e,a.lado),hs=cs?horasSol(e,a,'primavera').h:null,base=cs?(hs>=5?3:hs>=3?2.5:hs>=1.5?2:hs>0?1.5:1):o==='S'?3:o==='N'?1:2,k=base-(d>250?2:d>110?1:0)+(a.ancho>=160?.5:0);if(!best||k>best.k)best={k,d,o,a}});
+  if(!best)return {nivel:'baja',txt:'sin ventana'};const n=best.k>=2.5?'alta':best.k>=1.5?'media':'baja';return {nivel:n,txt:`ventana ${CNAME[best.o]} a ${fmt(best.d/100,1)} m`+(cs?`, ${fmt(horasSol(e,best.a,'primavera').h,1)} h de sol en primavera`:'')}}
 function plantRules(e,all,add){const ord={baja:0,media:1,alta:2},amb=ambiente(e);
-  all.filter(i=>CI(i).k==='plant').forEach(i=>{const L=luzEn(e,ctr(i)),need=i.luz||'media',d=ord[L.nivel]-ord[need];
+  {const pc=plantasComp(e,all);if(pc)add('pcomp','Composición de plantas','Planta + alzado','grupos impares, alturas en escalón, hojas que contrastan',pc.grupos+(pc.grupos===1?' grupo':' grupos'),pc.st,pc.avisos.length?pc.avisos.join(' '):'Las plantas forman un conjunto equilibrado.',all.filter(i=>CI(i).k==='plant').map(i=>i.id))}
+  all.filter(i=>CI(i).k==='plant').forEach(i=>{const L=luzEn(e,ctr(i)),need=luzPide(i),sp=espDe(i),d=sp?(ord[L.nivel]<sp.luz[0]?ord[L.nivel]-sp.luz[0]:ord[L.nivel]>sp.luz[1]?ord[L.nivel]-sp.luz[1]:0):ord[L.nivel]-ord[need];
     add('luzp:'+i.id,'Luz para '+nml(i),'Planta','necesita '+LUZ[need].toLowerCase(),LUZ[L.nivel]+' ('+L.txt+')',d===0?'ok':Math.abs(d)===1?'warn':'bad',d===0?'Recibe la luz que necesita.':d<0?'Le falta luz: acércala a una ventana (mejor sur, este u oeste) o elige una especie de poca luz.':'Demasiada luz directa para lo que pide: sepárala un poco de la ventana o filtra con una cortina.',[i.id]);
+    if(sp){const nm3=nml(i),hu=humEn(e,i),ss=solSobre(e,i);
+      {const d2=sp.hum-hu.h;add('hump:'+i.id,'Humedad para '+nm3,'Planta','pide humedad '+HUMN[sp.hum],'aquí '+HUMN[hu.h]+(hu.seco?' (aire seco de '+nml(hu.seco).toLowerCase()+')':''),d2<=0?'ok':d2===1?'warn':'bad',d2<=0?'La humedad le va bien.':hu.seco?'El aire seco de '+nml(hu.seco).toLowerCase()+' le perjudica: apártala más de 1 m o agrúpala con otras plantas.':sp.hum===2?'Pide mucha humedad: el baño o la cocina con ventana, o un grupo de plantas con un plato de piedras con agua.':'Algo seca para ella: agrúpala con otras plantas.',[i.id])}
+      if(ss){const mx=Math.max(...Object.values(ss)),peor=Object.keys(ss).find(k=>ss[k]===mx),ex=mx-sp.sol;
+        add('solp:'+i.id,'Sol directo en '+nm3,'Planta','tolera '+sp.sol+' h',Object.keys(ss).map(k=>k.slice(0,3)+'. '+fmt(ss[k],1)+' h').join(' · '),ex<=0?'ok':ex<=1?'warn':'bad',ex<=0?'No recibe más sol directo del que aguanta.':`En ${peor} le da ${fmt(mx,1)} h de sol directo y aguanta ${sp.sol} h: ${Object.values(ss).some(v=>v<=sp.sol)?'es estacional, apártala del sol en '+peor+' o filtra con un estor':'busca un sitio con menos sol o pon un estor'}.`,[i.id])}
+      {const f=all.find(s=>['calor','aire','fuego'].includes(CI(s).src)&&gap(box(s),box(i))<100);if(f){const g2=gap(box(f),box(i));add('fte:'+i.id,'Fuentes de calor o aire cerca de '+nm3,'Planta','más de 1 m',fmt(g2)+' cm de '+nml(f).toLowerCase(),g2<50?'bad':'warn','El calor o el chorro de aire secan las hojas: sepárala a más de 1 m.',[i.id,f.id])}}
+      {const hh=Math.max(i.h,sp.h),lib=e.H-hh;if(hh>=120)add('tch:'+i.id,'Techo para '+nm3,'Alzado','30 cm libres al crecer','adulta '+fmt(hh)+' cm, techo '+e.H,lib>=30?'ok':lib>=10?'warn':'bad',lib>=30?'Tiene sitio para crecer.':'De adulta llegará al techo: elige una especie más baja o pódala.',[i.id])}
+      if(S.casa?.perfil?.mascotas&&sp.tox)add('tox:'+i.id,'Mascotas y '+nm3,'Planta','no tóxica','tóxica','bad',sp.n+' es tóxica para perros y gatos: ponla fuera de su alcance (colgada o en alto) o cámbiala.',[i.id]);
+      if(!sp.mueve&&i.st==='mover')add('mov:'+i.id,'Mover '+nm3,'Planta','planta que no se mueve','marcada para mover','warn',sp.n+' sufre con los cambios de sitio (pierde hojas): mejor dejarla fija.',[i.id])}
     const calor=all.some(s=>CI(s).src==='calor'&&gap(box(s),box(i))<100),hum=amb.humedad==='alta'||all.some(s=>CI(s).src==='agua'&&gap(box(s),box(i))<80),m=i.maceta||'';
     let st='ok',msg='';if(m==='terracota'&&calor){st='warn';msg='La terracota pierde agua rápido y al lado de la calefacción se seca enseguida: mejor cerámica esmaltada o plástico con cubremaceta.'}
     else if((m==='madera'||m==='fibra natural')&&hum){st='warn';msg='Con humedad la madera y la fibra se estropean: usa una maceta interior de plástico y un plato.'}
@@ -516,6 +635,8 @@ function drawPlan(e,rs){
   const nx=e.L+pad*.55,ny=-pad*.55,na=((4-COMPASS.indexOf(e.arriba||'N'))%4)*90;
   h+=`<g transform="translate(${nx} ${ny}) rotate(${na})"><circle r="${fs*1.3}" fill="#fff" stroke="#DDE1DB" stroke-width="${fs*.08}"/><path d="M0 ${-fs*1.05}L${fs*.42} ${fs*.3}L0 ${fs*.05}L${-fs*.42} ${fs*.3}Z" fill="#1F6F55"/><text y="${-fs*1.55}" font-size="${fs*.8}" font-weight="800" fill="#1F6F55" text-anchor="middle">N</text></g>`;
   // aberturas
+  {const u=solUI();if(u.ver&&coordsCasa()){h+=`<clipPath id="rclip"><rect x="0" y="0" width="${e.L}" height="${e.W}"/></clipPath><g clip-path="url(#rclip)" pointer-events="none">`;
+    e.aberturas.filter(a=>a.tipo==='ventana').forEach(a=>{const P=manchaSol(e,a,u.est,u.t);if(P)h+=`<polygon points="${P.map(q=>q.x+','+q.y).join(' ')}" fill="#F6C945" fill-opacity=".38" stroke="#E0A800" stroke-width="1"/>`});h+='</g>'}}
   let oh='';e.aberturas.forEach(a=>{const b=openBox(e,a),sel=S.sel===a.id,horiz=a.lado==='t'||a.lado==='b',x=horiz?b.x0:(a.lado==='l'?-wt:e.L),y=horiz?(a.lado==='t'?-wt:e.W):b.y0,w=horiz?a.ancho:wt,hh=horiz?wt:a.ancho;
     const col=a.tipo==='ventana'?'#CFE4EF':'#fff';
     h+=`<g data-oid="${a.id}"><rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="${col}" ${a.tipo==='ventana'?`stroke="#24312C" stroke-width="${wt*.25}"`:''}/>`;
@@ -526,11 +647,12 @@ function drawPlan(e,rs){
     if(a.tipo==='hueco')h+=`<rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="none" stroke="#9AA59F" stroke-width="${fs*.1}" stroke-dasharray="${fs*.3} ${fs*.3}"/>`;
     const hit=Math.max(wt*4,40);h+=`</g>`;oh+=`<rect data-oid="${a.id}" x="${horiz?b.x0:(a.lado==='l'?-hit/2:e.L-hit/2)}" y="${horiz?(a.lado==='t'?-hit/2:e.W-hit/2):b.y0}" width="${horiz?a.ancho:hit}" height="${horiz?hit:a.ancho}" fill="${sel?'rgba(31,111,85,.18)':'transparent'}" stroke="${sel?'#1F6F55':'none'}" stroke-width="${fs*.12}" rx="${fs*.3}"/>`});
   // muebles (alfombras debajo)
-  const order=e.items.slice().sort((a,b)=>{const z=i=>CI(i).k==='rug'?0:CI(i).k==='fixed'?1:i.id===S.sel?9:['lamp','plant'].includes(CI(i).k)?5:3;return z(a)-z(b)});
+  const order=e.items.slice().sort((a,b)=>{const z=i=>CI(i).k==='rug'?0:CI(i).k==='fixed'?1:i.id===S.sel?9:CI(i).air?6:['lamp','plant'].includes(CI(i).k)?5:3;return z(a)-z(b)});
   order.forEach(i=>{const c=CI(i),k=c.k,col=KC[k],b=box(i),w=b.x1-b.x0,d=b.y1-b.y0,sel=S.sel===i.id,round=k==='lamp'||k==='plant'||c.round,fill=i.st==='quitar'?'url(#q)':(k!=='fixed'?patFill(i,col.bg):col.bg),stroke=sel?'#1F6F55':(hi.has(i.id)?'#C2542C':col.bd);
     h+=`<g data-id="${i.id}" opacity="${i.st==='quitar'?.6:1}">`;if(k!=='fixed')h+=`<defs>${patDef(i,col.bg)}</defs>`;
     if(c.src&&SRC_COL[c.src]&&c.r)h+=`<rect x="${b.x0-c.r}" y="${b.y0-c.r}" width="${w+c.r*2}" height="${d+c.r*2}" rx="${c.r}" fill="${SRC_COL[c.src]}" opacity=".08" pointer-events="none"/>`;
-    if(round)h+=`<ellipse cx="${b.x0+w/2}" cy="${b.y0+d/2}" rx="${w/2}" ry="${d/2}" fill="${fill}" stroke="${stroke}" stroke-width="${fs*(sel?.18:.1)}"/>`;
+    if(c.air==='techo')h+=`<ellipse cx="${b.x0+w/2}" cy="${b.y0+d/2}" rx="${w/2}" ry="${d/2}" fill="${fill}" fill-opacity=".55" stroke="${stroke}" stroke-width="${fs*(sel?.18:.1)}" stroke-dasharray="${fs*.3} ${fs*.2}"/><circle cx="${b.x0+w/2}" cy="${b.y0+d/2}" r="${fs*.25}" fill="${stroke}" pointer-events="none"/>`;
+    else if(round)h+=`<ellipse cx="${b.x0+w/2}" cy="${b.y0+d/2}" rx="${w/2}" ry="${d/2}" fill="${fill}" stroke="${stroke}" stroke-width="${fs*(sel?.18:.1)}"/>`;
     else h+=`<rect x="${b.x0}" y="${b.y0}" width="${w}" height="${d}" rx="${k==='rug'?fs*.6:fs*.35}" fill="${fill}" stroke="${stroke}" stroke-width="${fs*(sel?.18:.1)}" ${k==='rug'?`stroke-dasharray="${fs*.4} ${fs*.25}"`:''}/>`;
     if(col.back&&!round){const bt=Math.max(6,Math.min(18,(k==='seat'||k==='chair'?.2:.12)*Math.min(i.w,i.d)+4)),s=opp[frontSide(i)],ins=fs*.15;let bx=b.x0+ins,by=b.y0+ins,bw=w-ins*2,bh=d-ins*2;
       if(s==='t')bh=bt;else if(s==='b'){by=b.y1-ins-bt;bh=bt}else if(s==='l')bw=bt;else{bx=b.x1-ins-bt;bw=bt}
@@ -615,7 +737,11 @@ function renderPlanAside(e,rs,sc){
       ${it.dibujo&&it.dibujo!=='liso'?`<div class="grid2"><label class="field">${it.dibujo==='dostonos'?'Color de arriba':'Segundo color'}<input type="color" id="iColor2" value="${it.color2||'#8A7A68'}"></label>${it.dibujo==='dostonos'?'':`<label class="field">Tercer color<input type="color" id="iColor3" value="${it.color3||it.color2||'#8A7A68'}"></label>`}</div>`:''}
       <div class="grid2"><label class="field">Material<select id="iMat">${MATS.map(m=>`<option value="${m}"${m===(it.material||'')?' selected':''}>${m||'—'}</option>`).join('')}</select></label></div>
       ${c.k==='plant'?`<div class="list" style="background:#F3F7F1;border-radius:14px;padding:12px"><b style="font-size:13px">Planta</b>
-        <div class="grid2"><label class="field">Luz que necesita<select id="pLuz">${Object.entries(LUZ).map(([k,v])=>`<option value="${k}"${k===(it.luz||'media')?' selected':''}>${v}</option>`).join('')}</select></label><label class="field">Maceta<select id="pMac">${MACETAS.map(m=>`<option value="${m}"${m===(it.maceta||'')?' selected':''}>${m||'—'}</option>`).join('')}</select></label></div>
+        <div class="grid2"><label class="field">Luz que necesita<select id="pLuz">${Object.entries(LUZ).map(([k,v])=>`<option value="${k}"${k===luzPide(it)?' selected':''}>${v}</option>`).join('')}</select></label><label class="field">Maceta<select id="pMac">${MACETAS.map(m=>`<option value="${m}"${m===(it.maceta||'')?' selected':''}>${m||'—'}</option>`).join('')}</select></label></div>
+        <label class="field">Especie<select id="pEsp"><option value="">— Sin especificar —</option>${Object.entries(ESP).sort((a,b)=>a[1].n.localeCompare(b[1].n)).map(([k,v])=>`<option value="${k}"${k===it.esp?' selected':''}>${v.n}</option>`).join('')}</select></label>
+        ${espDe(it)?(()=>{const sp=espDe(it);return `<div style="font-size:12px;line-height:1.45;color:var(--ink2)">Luz ${BANDA[sp.luz[0]]}${sp.luz[1]!==sp.luz[0]?'–'+BANDA[sp.luz[1]]:''} · sol directo hasta ${sp.sol} h · humedad ${HUMN[sp.hum]} · riego ${RIEGO[sp.riego]} · mínima ${sp.tmin} ºC · adulta ~${sp.h} cm${sp.tox?' · tóxica para mascotas':''}${sp.mueve?'':' · no le gusta moverse'}</div>`})():''}
+        ${(()=>{const ok=encajanEn(e,it);return `<div style="font-size:12px;line-height:1.45"><b>Encajan en este sitio:</b> ${ok.length?ok.slice(0,8).map(k=>`<a href="#" data-pesp="${k}" style="color:var(--acc)">${ESP[k].n.split(' (')[0]}</a>`).join(', '):'ninguna de las fichas; busca más luz o menos calor.'}</div>`})()}
+        <label class="field">Estilo<select id="pEst">${Object.entries(PEST).map(([k,v])=>`<option value="${k}"${k===pEst(it)?' selected':''}>${v.n}</option>`).join('')}</select></label>
         <div class="hint" style="font-size:12px">Aquí: ${(()=>{const L=luzEn(e,ctr(it));return LUZ[L.nivel].toLowerCase()+' ('+L.txt+')'})()}</div>
         ${consejoMaceta(e,it).map(t=>`<div style="font-size:12px;line-height:1.45;color:var(--ink2)">· ${esc(t)}</div>`).join('')}</div>`:''}
       ${c.k==='fixed'?'':`<div class="list"><div style="font-size:13px;font-weight:600;color:var(--ink2)">En la redistribución</div><div class="seg" style="grid-template-columns:repeat(3,1fr)">${[['conservar','Conservar'],['mover','Mover'],['quitar','Quitar']].map(o=>`<button data-st="${o[0]}" class="${it.st===o[0]?'on':''}" style="${it.st===o[0]&&o[0]==='quitar'?'color:#A8431F':''}">${o[1]}</button>`).join('')}</div></div>`}
@@ -627,6 +753,9 @@ function renderPlanAside(e,rs,sc){
       <div class="seg" style="grid-template-columns:repeat(3,1fr)">${[['puerta','Puerta'],['ventana','Ventana'],['hueco','Hueco']].map(o=>`<button data-otipo="${o[0]}" class="${op.tipo===o[0]?'on':''}">${o[1]}</button>`).join('')}</div>
       <label class="field">Pared<select id="oLado">${SIDES.map(s=>`<option value="${s}"${s===op.lado?' selected':''}>${wallName(e,s)}</option>`).join('')}</select></label>
       <div class="list">${stepper('pos','Desde la esquina',op.pos,0,wallLen(e,op.lado))}${stepper('ancho','Ancho',op.ancho,30,wallLen(e,op.lado))}${stepper('alto','Alto',op.alto||203,30,e.H)}${op.tipo==='ventana'?stepper('antepecho','Antepecho',op.antepecho||90,0,200):''}</div>
+      ${op.tipo==='ventana'?`<div class="list" style="background:#FBF6E9;border-radius:14px;padding:12px"><b style="font-size:13px">☀︎ Sol en esta ventana</b>
+        <label class="field">Qué hay enfrente<select id="oObst">${Object.entries(OBST).map(([k,v])=>`<option value="${k}"${+k===(+op.obst||0)?' selected':''}>${v}</option>`).join('')}</select></label>
+        ${coordsCasa()?Object.keys(ESTACIONES).map(k=>`<div class="between" style="font-size:12px"><span>${ESTACIONES[k].n.split(' (')[0]}</span><b>${horasSol(e,op,k).txt}</b></div>`).join(''):'<div class="hint" style="font-size:12px">Pon la ubicación de la casa (pestaña Casa) para calcular las horas de sol.</div>'}</div>`:''}
       ${op.tipo==='puerta'?`<div class="grid2"><div class="seg" style="grid-template-columns:1fr 1fr"><button data-abre="dentro" class="${op.abre!=='fuera'?'on':''}">Hacia dentro</button><button data-abre="fuera" class="${op.abre==='fuera'?'on':''}">Hacia fuera</button></div><button class="btn" id="oHinge">Cambiar bisagra</button></div>`:''}
       <button class="btn red" id="oDel">Quitar ${op.tipo}</button><div class="sep"></div>`}
   else{
@@ -637,7 +766,7 @@ function renderPlanAside(e,rs,sc){
       <label class="field">Color de las paredes<input type="color" id="eColor" value="${e.color||'#EBE6DC'}"></label>
       <div class="list"><div class="between"><span style="font-size:13px;font-weight:600;color:var(--ink2)">Forma</span><select id="eForma" style="height:38px;border:1px solid var(--line2);border-radius:10px;padding:0 8px;background:#fff">${[['rect','Rectangular'],['tl','En L (falta arriba izq.)'],['tr','En L (falta arriba der.)'],['bl','En L (falta abajo izq.)'],['br','En L (falta abajo der.)'],...(e.contorno&&!e.recorte?[['dxf','Forma del plano importado']]:[])].map(([k,v])=>`<option value="${k}"${k===(e.recorte?e.recorte.esquina:e.contorno?'dxf':'rect')?' selected':''}>${v}</option>`).join('')}</select></div>
       ${e.recorte?stepper('rcw','Hueco: ancho',e.recorte.w,20,e.L-50)+stepper('rch','Hueco: fondo',e.recorte.h,20,e.W-50):''}</div>
-      <div class="note">Mide con cinta el largo, el ancho y el alto: mandan sobre todo lo demás. Toca un mueble para editarlo, o una puerta o ventana para moverla.</div><div class="sep"></div>${scanPanel(e)}`}
+      <div class="note">Mide con cinta el largo, el ancho y el alto: mandan sobre todo lo demás. Toca un mueble para editarlo, o una puerta o ventana para moverla.</div><div class="sep"></div>${solPanel(e)}<div class="sep"></div>${scanPanel(e)}`}
   const on=rs.filter(r=>!r.off),nOk=on.filter(r=>r.st==='ok').length,nW=on.filter(r=>r.st==='warn').length,nB=on.filter(r=>r.st==='bad').length;
   const iss=on.filter(r=>r.st!=='ok').sort((x,y)=>(x.st==='bad'?0:1)-(y.st==='bad'?0:1)).slice(0,3);
   h+=`<div class="between"><h2>Revisión rápida</h2><button class="btn" style="border:0;height:36px;color:var(--acc);font-weight:700" id="goRules">Ver todas</button></div>
@@ -646,6 +775,15 @@ function renderPlanAside(e,rs,sc){
     ${iss.length?'':'<div style="font-size:13px;color:var(--acc);font-weight:600">Todo dentro de las referencias.</div>'}`;
   a.innerHTML=h;bindAside(e);
 }
+function solPanel(e){const u=solUI(),c=coordsCasa(),vs=e.aberturas.filter(a=>a.tipo==='ventana');
+  if(!c)return `<div class="list"><h2>☀︎ Sol</h2><div class="hint" style="font-size:12px;line-height:1.45">Pon la ubicación de la casa en la pestaña Casa y verás las horas de sol de cada ventana y dónde pisa el sol en el suelo.</div></div>`;
+  const c2=ESTACIONES[u.est];
+  return `<div class="list"><div class="between"><h2>☀︎ Sol</h2><button class="tog ${u.ver?'on':''}" id="solVer">${u.ver?'En el plano':'Oculto'}</button></div>
+    <div class="seg" style="grid-template-columns:repeat(3,1fr)">${Object.keys(ESTACIONES).map(k=>`<button data-est="${k}" class="${u.est===k?'on':''}">${k==='primavera'?'Prim./otoño':k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>
+    <label class="field">Hora: ${relojDe(u.t,c.lon,c2.mes)} <input type="range" id="solT" min="5" max="20" step=".25" value="${u.t}" style="width:100%"></label>
+    ${vs.length?vs.map(a=>`<div class="between" style="font-size:12px"><span>Ventana ${CNAME[compassOf(e,a.lado)]}</span><b>${horasSol(e,a,u.est).txt}</b></div>`).join(''):'<div class="hint">Este espacio no tiene ventanas.</div>'}</div>`}
+function bindSol(){const u=solUI();$('solVer')&&($('solVer').onclick=()=>{u.ver=!u.ver;render()});document.querySelectorAll('[data-est]').forEach(b=>b.onclick=()=>{u.est=b.dataset.est;u.ver=true;render()});
+  $('solT')&&($('solT').oninput=ev=>{u.t=+ev.target.value;u.ver=true;const e=E(),rs=rules(e);drawPlan(e,rs);const l=ev.target.parentElement.firstChild;const c=coordsCasa();if(c)l.textContent='Hora: '+relojDe(u.t,c.lon,ESTACIONES[u.est].mes)+' '})}
 function scanPanel(e){const sc=e.escaneo;
   if(!sc)return `<div class="list"><h2>Escaneo 3D</h2><div class="hint" style="font-size:12px;line-height:1.45">Abre un escaneo LiDAR (GLB, glTF o el .zip de Polycam) para ver la habitación real debajo del plano y en la vista 3D.</div><button class="btn" id="sOpen">Abrir escaneo…</button></div><div class="sep"></div>`;
   return `<div class="list"><div class="between"><h2>Escaneo 3D</h2><button class="tog ${sc.ver?'on':''}" id="sVer">${sc.ver?'Visible':'Oculto'}</button></div>
@@ -675,7 +813,9 @@ function bindAside(e){
   a.querySelectorAll('[data-dec]').forEach(b=>b.onclick=()=>{const k=b.dataset.dec,cur=+(a.querySelector(`[data-num="${k}"]`).value);setNum(k,cur-(k==='pulgadas'||k==='srot'?1:5))});
   a.querySelectorAll('[data-num]').forEach(n=>{n.onchange=()=>setNum(n.dataset.num,n.value);n.onkeydown=ev=>{if(ev.key==='Enter')n.blur()}});
   if(it){$('iName').onchange=ev=>{const v=ev.target.value.trim();it.nombre=v&&v!==CI(it).n?v:'';commit()};
-    $('pLuz')&&($('pLuz').onchange=ev=>{it.luz=ev.target.value;commit()});$('pMac')&&($('pMac').onchange=ev=>{it.maceta=ev.target.value;commit()});
+    $('pLuz')&&($('pLuz').onchange=ev=>{it.luz=ev.target.value;commit()});$('pMac')&&($('pMac').onchange=ev=>{it.maceta=ev.target.value;commit()});$('pEst')&&($('pEst').onchange=ev=>{it.estilo=ev.target.value;commit()});
+    const ponEsp=k=>{it.esp=k||undefined;const sp=ESP[k];if(sp){it.estilo=sp.est;it.luz=BANDA[Math.round((sp.luz[0]+sp.luz[1])/2)];it.nombre=sp.n.split(' (')[0];if(!it.color||Object.values(TONO).includes(it.color))it.color=TONO[sp.tono]}commit()};
+    $('pEsp')&&($('pEsp').onchange=ev=>ponEsp(ev.target.value));document.querySelectorAll('[data-pesp]').forEach(a=>a.onclick=ev=>{ev.preventDefault();ponEsp(a.dataset.pesp)});
     $('iNoTex')&&($('iNoTex').onclick=()=>{it.tex='';commit()});$('iColor').onchange=ev=>{it.color=ev.target.value;commit()};$('iDib').onchange=ev=>{it.dibujo=ev.target.value==='liso'?'':ev.target.value;if(it.dibujo&&!it.color)it.color=rgbHex(KC[CI(it).k].bg);commit()};
     $('iColor2')&&($('iColor2').onchange=ev=>{it.color2=ev.target.value;commit()});$('iColor3')&&($('iColor3').onchange=ev=>{it.color3=ev.target.value;commit()});$('iMat').onchange=ev=>{it.material=ev.target.value;commit()};
     a.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{it.st=b.dataset.st;commit()});
@@ -683,11 +823,12 @@ function bindAside(e){
     $('iDup').onclick=()=>{const n={...it,id:uid()};const x=eff(n);n.x=clamp(it.x+20,0,Math.max(0,e.L-x.w));n.y=clamp(it.y+20,0,Math.max(0,e.W-x.d));e.items.push(n);S.sel=n.id;commit()};
     $('iDel').onclick=()=>{e.items=e.items.filter(q=>q!==it);S.sel=null;commit();toast(nm(it)+' quitado')}}
   else if(op){a.querySelectorAll('[data-otipo]').forEach(b=>b.onclick=()=>{op.tipo=b.dataset.otipo;if(op.tipo==='ventana'){op.antepecho=op.antepecho??90;op.alto=op.alto&&op.alto<200?op.alto:120}else op.alto=op.tipo==='hueco'?220:203;commit()});
+    $('oObst')&&($('oObst').onchange=ev=>{op.obst=+ev.target.value;commit()});
     $('oLado').onchange=ev=>{op.lado=ev.target.value;op.ancho=Math.min(op.ancho,wallLen(e,op.lado));op.pos=clamp(op.pos,0,wallLen(e,op.lado)-op.ancho);commit()};
     a.querySelectorAll('[data-abre]').forEach(b=>b.onclick=()=>{op.abre=b.dataset.abre;commit()});
     $('oHinge')&&($('oHinge').onclick=()=>{op.bisagra=op.bisagra==='b'?'a':'b';commit()});
     $('oDel').onclick=()=>{e.aberturas=e.aberturas.filter(q=>q!==op);S.sel=null;commit()}}
-  else{bindScan(e);$('eForma').onchange=ev=>{const v=ev.target.value;if(v==='rect'){delete e.contorno;delete e.recorte}else if(v!=='dxf'){e.recorte={esquina:v,w:e.recorte?.w||Math.round(e.L/3/5)*5,h:e.recorte?.h||Math.round(e.W/3/5)*5};e.contorno=contornoL(e)}commit()};$('eName').onchange=ev=>{e.nombre=ev.target.value.trim()||'Espacio';commit()};$('eTipo').onchange=ev=>{e.tipo=ev.target.value;commit()};
+  else{bindScan(e);bindSol();$('eForma').onchange=ev=>{const v=ev.target.value;if(v==='rect'){delete e.contorno;delete e.recorte}else if(v!=='dxf'){e.recorte={esquina:v,w:e.recorte?.w||Math.round(e.L/3/5)*5,h:e.recorte?.h||Math.round(e.W/3/5)*5};e.contorno=contornoL(e)}commit()};$('eName').onchange=ev=>{e.nombre=ev.target.value.trim()||'Espacio';commit()};$('eTipo').onchange=ev=>{e.tipo=ev.target.value;commit()};
     $('eArr').onchange=ev=>{e.arriba=ev.target.value;commit()};$('eColor').onchange=ev=>{e.color=ev.target.value;commit()}}
 }
 function bindScan(e){const sc=e.escaneo,commit=()=>{save();render()};
@@ -736,7 +877,8 @@ Reglas:
 - "colores": de 1 a 3 colores en hexadecimal, del principal al de detalle. "dibujo": liso, dostonos, rayas, cuadros, geometrico, floral, veteado, trenzado o jaspeado. "material": madera, tela, piel, metal, cristal, piedra, cerámica, plástico, fibra natural o papel.
 - "foto": número de la foto (1, 2, 3… en el orden en que te las mando) donde mejor se ve el objeto de frente. "recorte": [x, y, ancho, alto] en % de esa foto, ajustado al objeto.
 - "confianza": alta, media o baja, según lo seguro que estés de la medida y la posición.
-- Para plantas añade "especie" si la reconoces, "luz" (baja, media o alta, la que necesita esa especie) y "maceta" (terracota, cerámica esmaltada, plástico, fibra natural, metal, madera o cemento).`}
+- Para plantas añade "especie" si la reconoces, "luz" (baja, media o alta, la que necesita esa especie) "maceta" (terracota, cerámica esmaltada, plástico, fibra natural, metal, madera o cemento) y "estilo" (${Object.keys(PEST).join(', ')}).
+- Para lámparas usa "Lámpara de techo", "Lámpara colgante" o "Aplique de pared" si cuelgan del techo o están en la pared.`}
 function openFotos(){const e=E(),sh=$('sheet');S.fotos=S.fotos||[];
   sh.innerHTML=`<div><div class="between"><h1>Muebles desde fotos</h1><button class="btn" id="shX">Cerrar</button></div>
     <div class="list"><div class="row"><span class="ring" style="width:26px;height:26px;background:var(--ink);color:#fff;font-weight:800;font-size:12px">1</span><b>Pide el análisis a Claude</b></div>
@@ -764,7 +906,7 @@ function leerRespuesta(e){let arr;try{arr=parseIA($('fJson').value)}catch(x){toa
     const x=eff(n);n.x=clamp(Math.round(+o.x||0),0,Math.max(0,e.L-x.w));n.y=clamp(Math.round(+o.y||0),0,Math.max(0,e.W-x.d));
     const cs=(o.colores||[]).map(hexOk).filter(Boolean);n.color=cs[0]||'';n.color2=cs[1]||'';n.color3=cs[2]||'';n.dibujo=DIBUJOS[o.dibujo]&&o.dibujo!=='liso'?o.dibujo:'';if(n.dibujo&&!n.color2)n.dibujo='';
     n.material=MATS.includes(o.material)?o.material:'';n.nombre=String(o.nombre||'').slice(0,60);if(n.nombre===CAT[t].n)n.nombre='';n.conf=['alta','media','baja'].includes(o.confianza)?o.confianza:'';
-    if(CI(n).k==='plant'){if(LUZ[o.luz])n.luz=o.luz;if(MACETAS.includes(o.maceta))n.maceta=o.maceta;if(o.especie)n.nombre=String(o.especie).slice(0,60)}
+    if(CI(n).k==='plant'){if(LUZ[o.luz])n.luz=o.luz;if(MACETAS.includes(o.maceta))n.maceta=o.maceta;if(PEST[o.estilo])n.estilo=o.estilo;if(o.especie){n.nombre=String(o.especie).slice(0,60);const k=buscaEsp(o.especie);if(k){n.esp=k;n.estilo=n.estilo||ESP[k].est}}}
     n._foto=+o.foto||0;n._rec=Array.isArray(o.recorte)&&o.recorte.length===4?o.recorte.map(Number):null;n._ok=true;return n});
   S.fotosItems=items;
   $('fPrev').innerHTML=`<div class="sep"></div><div class="between" style="margin-top:12px"><h2>${items.length} objetos encontrados</h2><button class="btn acc" id="fGo">Añadir los marcados</button></div>
@@ -796,7 +938,7 @@ function wallItems(e,side){const L=wallLen(e,side),out=[];
   e.items.forEach(i=>{if(i.st==='quitar'||CI(i).k==='rug')return;const b=box(i);if(wallDist(e,b,side)>60)return;
     let a0,a1;// posición vista desde dentro, de izquierda a derecha
     if(side==='t'){a0=b.x0;a1=b.x1}else if(side==='b'){a0=e.L-b.x1;a1=e.L-b.x0}else if(side==='r'){a0=b.y0;a1=b.y1}else{a0=e.W-b.y1;a1=e.W-b.y0}
-    out.push({i,a0,a1,h:i.h,z:0})});
+    out.push({i,a0,a1,h:i.h,z:zOf(e,i)})});
   e.aberturas.filter(a=>a.lado===side).forEach(a=>{const p0=a.pos,p1=a.pos+a.ancho;const flip=side==='b'||side==='l';const a0=flip?L-p1:p0,a1=flip?L-p0:p1;out.push({o:a,a0,a1,h:a.alto||203,z:a.tipo==='ventana'?(a.antepecho||0):0})});
   return out}
 function renderElev(e){
@@ -808,7 +950,7 @@ function renderElev(e){
   for(let v=0;v<=H;v+=50)s+=`<text x="${-fs*.6}" y="${H-v}" font-size="${fs*.65}" fill="#6A746E" text-anchor="end" dominant-baseline="central">${v}</text>`;
   ws.sort((a,b)=>(a.o?0:1)-(b.o?0:1)).forEach(w=>{const x=w.a0,wd=w.a1-w.a0;
     if(w.o){const o=w.o;s+=`<rect x="${x}" y="${H-w.z-w.h}" width="${wd}" height="${w.h}" fill="${o.tipo==='ventana'?'#DCEBF3':'#fff'}" stroke="${o.tipo==='ventana'?'#9DB9C9':'#9AA59F'}" stroke-width="${fs*.12}"/><text x="${x+wd/2}" y="${H-w.z-w.h/2}" font-size="${fs*.7}" font-weight="600" fill="#56615B" text-anchor="middle">${{puerta:'Puerta',ventana:'Ventana',hueco:'Hueco'}[o.tipo]}</text>`}
-    else{const c=KC[CI(w.i).k],tu=texUrl(w.i.tex);if(tu){s+=`<image href="${tu}" x="${x}" y="${H-w.h}" width="${wd}" height="${w.h}" preserveAspectRatio="xMidYMax meet"/>`;return}s+=`<defs>${patDef(w.i,c.bg,true)}</defs>`;s+=`<rect x="${x}" y="${H-w.h}" width="${wd}" height="${w.h}" rx="${fs*.25}" fill="${patFill(w.i,c.bg,true)}" stroke="${c.bd}" stroke-width="${fs*.1}"/>${wd>=fs*3.2?`<text x="${x+wd/2}" y="${H-fs*.6}" font-size="${fs*.7}" font-weight="600" fill="#26302B" text-anchor="middle">${esc(nm(w.i).split(' ')[0])}</text>`:''}`;
+    else{const c=KC[CI(w.i).k],tu=texUrl(w.i.tex);if(tu){s+=`<image href="${tu}" x="${x}" y="${H-w.z-w.h}" width="${wd}" height="${w.h}" preserveAspectRatio="xMidYMax meet"/>`;return}s+=`<defs>${patDef(w.i,c.bg,true)}</defs>`;s+=`<rect x="${x}" y="${H-w.z-w.h}" width="${wd}" height="${w.h}" rx="${fs*.25}" fill="${patFill(w.i,c.bg,true)}" stroke="${c.bd}" stroke-width="${fs*.1}"/>${wd>=fs*3.2?`<text x="${x+wd/2}" y="${H-fs*.6}" font-size="${fs*.7}" font-weight="600" fill="#26302B" text-anchor="middle">${esc(nm(w.i).split(' ')[0])}</text>`:''}`;
       if(CI(w.i).k==='tv'){const tw=(+w.i.pulgadas||55)*2.54*.87,th=tw*.5625;s+=`<rect x="${x+wd/2-tw/2}" y="${H-w.h-th-10}" width="${tw}" height="${th}" fill="#2A302D" rx="2"/>`}}});
   const comp=dePared(e,side);if(comp){const k=L/(comp.wall?.w||L),kh=H/(comp.wall?.h||H);comp.frames.forEach(f=>{s+=`<rect x="${f.x*k}" y="${f.y*kh}" width="${f.w*k}" height="${f.h*kh}" fill="#F6F1E8" stroke="#8B6B4E" stroke-width="${fs*.25}"/><rect x="${f.x*k+f.w*k*.12}" y="${f.y*kh+f.h*kh*.12}" width="${f.w*k*.76}" height="${f.h*kh*.76}" fill="#D9CFC0"/>`})}
   s+=`<line x1="0" y1="${H-147.5}" x2="${L}" y2="${H-147.5}" stroke="#1F6F55" stroke-dasharray="${fs*.4} ${fs*.3}" stroke-width="${fs*.08}"/>
@@ -871,8 +1013,8 @@ function renderProp(e,rs,sc){const m=$('main'),P=e.propuestas||[],base=P.find(p=
 // generador: busca recolocaciones de lo marcado «Mover» que suban la puntuación
 function generar(e){const movibles=e.items.filter(i=>i.st==='mover'&&CI(i).k!=='fixed');if(!movibles.length){toast('Marca algún mueble como «Mover» para que pueda proponer cambios');return}
   toast('Buscando distribuciones…');const base=e.items.filter(i=>i.st!=='quitar'),res=[];let seed=0;
-  const blocks=(arr,i)=>{if(['rug','curtain'].includes(CI(i).k))return false;const b=box(i);if(b.x0<0||b.y0<0||b.x1>e.L||b.y1>e.W)return true;if(outCells(e).some(o=>overlap(b,o)))return true;
-    if(arr.some(o=>o!==i&&!['rug','curtain'].includes(CI(o).k)&&overlap(b,box(o))))return true;
+  const blocks=(arr,i)=>{if(libre(i))return false;const b=box(i);if(b.x0<0||b.y0<0||b.x1>e.L||b.y1>e.W)return true;if(outCells(e).some(o=>overlap(b,o)))return true;
+    if(arr.some(o=>o!==i&&!libre(o)&&overlap(b,box(o))))return true;
     return e.aberturas.some(a=>a.tipo!=='ventana'&&overlap(b,a.tipo==='puerta'&&a.abre!=='fuera'?swingBox(e,a):(()=>{const ob=openBox(e,a),d=60;return a.lado==='t'?{...ob,y1:d}:a.lado==='b'?{...ob,y0:e.W-d}:a.lado==='l'?{...ob,x1:d}:{...ob,x0:e.L-d}})()))};
   const fit=arr=>{const sc=score(rules(conItems(e,arr)));let bonus=0;arr.forEach(i=>{const k=CI(i).k;if(['store','tv','bed','desk','curtain'].includes(k)){const b=box(i),back=opp[frontSide(i)];if(wallDist(e,b,back)<=2)bonus+=.6}});return sc+bonus};
   const step=()=>{seed++;let cur=clone(base),f=fit(cur);const ids=movibles.map(i=>i.id);
@@ -920,7 +1062,7 @@ function renderRules(e,rs,sc){
   m.querySelectorAll('[data-show]').forEach(b=>b.onclick=()=>{const r=rs.find(x=>x.id===b.dataset.show);S.tab='plan';S.sel=null;S.hi=r.ids;render();save()});
   m.querySelectorAll('[data-ign]').forEach(b=>b.onclick=()=>{const id=b.dataset.ign,base=id.split(':')[0],ig=new Set(e.ignorar);if(ig.has(id)||ig.has(base)){ig.delete(id);ig.delete(base)}else ig.add(id);e.ignorar=[...ig];save();render()});
   const on=rs.filter(r=>!r.off),nOk=on.filter(r=>r.st==='ok').length,nW=on.filter(r=>r.st==='warn').length,nB=on.filter(r=>r.st==='bad').length;
-  const all=e.items.filter(i=>i.st!=='quitar'),solid=all.filter(i=>!['rug','curtain'].includes(CI(i).k));let occ=0;solid.forEach(i=>{const x=eff(i);occ+=x.w*x.d});const sat=Math.min(100,occ/(e.L*e.W)*100);
+  const all=e.items.filter(i=>i.st!=='quitar'),solid=all.filter(i=>!libre(i));let occ=0;solid.forEach(i=>{const x=eff(i);occ+=x.w*x.d});const sat=Math.min(100,occ/(e.L*e.W)*100);
   const bl=balance(e,all),dom=dominant(e),amb=ambiente(e);
   $('aside').innerHTML=`<div style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 0"><div style="width:132px;height:132px;border-radius:50%;background:conic-gradient(${scoreColor(sc)} ${sc*3.6}deg,#E6E9E3 0);display:flex;align-items:center;justify-content:center"><div style="width:108px;height:108px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center"><span style="font-size:38px;font-weight:800;letter-spacing:-.03em">${sc}</span><span style="font-size:11px;font-weight:700;color:var(--mut2)">de 100</span></div></div><div class="hint">${nOk} bien · ${nW} mejorables · ${nB} a revisar</div></div>
     <div class="list"><div class="between" style="font-size:13px"><span style="font-weight:600;color:var(--ink2)">Saturación del suelo</span><b>${fmt(sat)} %</b></div><div class="meter"><div style="width:${sat}%;background:var(--acc)"></div></div><div class="hint" style="font-size:12px">Sin contar alfombras ni cortinas.</div></div>
@@ -946,8 +1088,11 @@ function renderCasa(){
     </div>
     <div style="display:flex;flex-direction:column;gap:16px">
       <div class="panel"><h2>Perfil de la casa</h2>
-        <div class="hint" style="line-height:1.5">Ubicación, referencia de Catastro, orientación, horas de sol y temperatura por estación llegarán del perfil «Casa» compartido con la app de arquitectura. Esta casa ya tiene su hueco preparado; de momento la orientación se marca en cada espacio («Arriba del plano mira al…»).</div>
-        <div class="grid2" style="font-size:13px"><div><div class="lab">Ubicación</div>${c.perfil.ubicacion?esc(c.perfil.ubicacion):'<span class="hint">sin datos</span>'}</div><div><div class="lab">Sol y clima</div>${c.perfil.sol?'importados':'<span class="hint">sin datos</span>'}</div></div></div>
+        <div class="hint" style="line-height:1.5">La orientación se marca en cada espacio («Arriba del plano mira al…»). Con la ubicación, Espacio calcula la trayectoria del sol sin conexión.</div>
+        <label class="field">Ubicación (latitud, longitud; puedes pegarla de Google Maps)<input id="cCoords" placeholder="28.1235, -15.4363" value="${c.perfil.coords?c.perfil.coords.lat+', '+c.perfil.coords.lon:''}"></label>
+        <div class="grid2"><button class="btn" id="cGeo">📍 Usar dónde estoy</button><button class="btn" id="cCoordsOk">Guardar ubicación</button></div>
+        <label class="row" style="font-size:13px;gap:8px"><input type="checkbox" id="cMasc" ${c.perfil.mascotas?'checked':''}> Hay perros o gatos en casa (avisa de plantas tóxicas)</label>
+        <div class="hint" style="font-size:12px">${c.perfil.coords?'Con esta ubicación se calculan las horas de sol de cada ventana y la luz de las plantas.':'Sin ubicación, la luz se estima solo por la orientación de las ventanas.'}</div></div>
       <div class="panel"><h2>Armonía entre espacios</h2>${(()=>{const r=casaRules(c);return r.length?r.map(x=>`<div class="card"><div class="row"><span class="dot" style="background:${ST[x.st].dot}"></span><b style="font-size:13px">${esc(x.a.nombre)} ↔ ${esc(x.b.nombre)}</b></div><div style="font-size:12px;line-height:1.45;color:var(--mut)">${esc(x.msg)}</div></div>`).join(''):'<div class="hint">Marca qué espacios se ven entre sí (abajo a la izquierda) y pon color o material a sus muebles para revisar la coherencia.</div>'})()}</div>
       <div class="panel"><h2>Plano de la casa</h2>
         ${c.plano?`<div class="hint">${esc(c.plano.nombre)} · ${fmt(c.plano.w/100,1)} × ${fmt(c.plano.h/100,1)} m</div><div class="grid2"><button class="tog ${c.plano.ver?'on':''}" id="pVer" style="height:44px">${c.plano.ver?'Visible bajo el plano':'Oculto'}</button><button class="btn red" id="pDel">Quitar plano</button></div>`:'<div class="hint" style="line-height:1.5">Importa el plano DXF de tu app de escaneo (por ejemplo, Polycam): crea las habitaciones con sus medidas, puertas y ventanas, y deja el dibujo debajo para colocar los muebles.</div>'}
@@ -968,12 +1113,16 @@ function renderCasa(){
     if(f==='seVen')el.onclick=()=>{k.seVen=!k.seVen;save();render()};else if(f==='del')el.onclick=()=>{c.conexiones=c.conexiones.filter(x=>x!==k);save();render()};
     else el.onchange=()=>{k[f]=el.value;if(f==='via'&&el.value==='pared')k.seVen=false;save();render()}})});
   $('cSel').onchange=ev=>{const v=ev.target.value;save();if(v==='+'){const n=normCasa({id:uid(),v:1,nombre:'Casa '+(S.casas.length+1),espacios:[nuevoEspacio('Salón','salon')],conexiones:[]});S.casa=n;S.ei=0;save();toast('Casa nueva creada')}else{const n=loadCasa(v);if(n){S.casa=n;S.ei=0}}S.sel=null;render();save()};
+  const setCoords=(lat,lon)=>{if(!isFinite(lat)||!isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180){toast('No entiendo esa ubicación: escribe «latitud, longitud»');return}c.perfil.coords={lat:Math.round(lat*1e4)/1e4,lon:Math.round(lon*1e4)/1e4};c.perfil.fuente=c.perfil.fuente||'manual';save();render();toast('Ubicación guardada')};
+  $('cMasc').onchange=ev=>{c.perfil.mascotas=ev.target.checked;save();render()};
+  $('cCoordsOk').onclick=()=>{const m=$('cCoords').value.match(/(-?\d+(?:[.,]\d+)?)\s*[,; ]\s*(-?\d+(?:[.,]\d+)?)/);if(!m){toast('Escribe «latitud, longitud»');return}setCoords(+m[1].replace(',','.'),+m[2].replace(',','.'))};
+  $('cGeo').onclick=()=>{if(!navigator.geolocation){toast('Este navegador no da la ubicación');return}navigator.geolocation.getCurrentPosition(p=>setCoords(p.coords.latitude,p.coords.longitude),()=>toast('No se pudo obtener la ubicación'))};
   $('pImp').onclick=()=>$('dxfIn').click();$('pVer')&&($('pVer').onclick=()=>{c.plano.ver=!c.plano.ver;save();render()});$('pDel')&&($('pDel').onclick=()=>{delete c.plano;save();render();toast('Plano quitado (los espacios se quedan)')});
   $('cExp').onclick=exportCasa;$('cImp').onclick=()=>$('fileIn').click();
   $('cDel')&&($('cDel').onclick=()=>{if(!confirm('¿Borrar la casa «'+c.nombre+'»? No se puede deshacer.'))return;try{localStorage.removeItem(K.casa(c.id))}catch(x){}S.casas=S.casas.filter(x=>x.id!==c.id);S.casa=loadCasa(S.casas[0].id)||casaEjemplo();S.ei=0;save();render()});
   $('aside').innerHTML=`<div class="lab">Resumen</div><div class="big">${esc(c.nombre)}</div><div class="hint">${c.espacios.length} espacios · ${c.conexiones.filter(k=>k.seVen).length} conexiones que se ven</div>
     <div class="list">${c.espacios.map(e=>{const a=ambiente(e);return `<div class="card"><b style="font-size:13px">${esc(e.nombre)}</b><div style="font-size:12px;color:var(--mut);line-height:1.45">${TIPOS[e.tipo]} · humedad ${a.humedad}${a.calor.length?' · calefacción':''}${a.fuego.length?' · fuego':''}${a.ventanas.length?' · luz del '+[...new Set(a.ventanas.map(v=>CNAME[v.orient]))].join(' y '):''}</div></div>`}).join('')}</div>
-    <div class="note">La luz de las plantas se estima por la ventana más cercana y su orientación. Las horas de sol reales y la temperatura llegarán con el perfil de la app de arquitectura.</div>`;
+    <div class="note">${c.perfil.coords?'Con la ubicación, las horas de sol de cada ventana se calculan con la trayectoria real del sol (sin edificios: márcalos en cada ventana).':'Sin ubicación, la luz se estima por la orientación de las ventanas. Ponla en «Perfil de la casa».'}</div>`;
 }
 async function exportCasa(){save();const c=S.casa,tex={};for(const e of c.espacios)for(const i of e.items)if(i.tex&&!tex[i.tex]){try{const b=await texGet(i.tex);if(b)tex[i.tex]=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)})}catch(x){}}
   const blob=new Blob([JSON.stringify({app:'espacio',v:1,casa:c,texturas:tex},null,1)],{type:'application/json'}),fn=(c.nombre.replace(/[\\/:*?"<>|]/g,'').trim()||'casa')+'.espacio.json';
@@ -1055,7 +1204,7 @@ function renderTres(e){
   $('t3i')&&($('t3i').onclick=()=>{S.items3=S.items3===false;render()});
   if(V3){V3.dispose();V3=null}
   const el=$('s3');el.innerHTML='<div class="hint" style="padding:20px">Cargando 3D…</div>';
-  scanMod().then(M=>M.ver3d(el,e,{scan:sc&&sc.ver!==false?sc:null,kind:i=>CI(i).k,items:S.items3!==false,tex:i=>i.tex?TX.url.get(i.tex)||null:null})).then(v=>{if(S.tab!=='tres'){v.dispose();return}V3=v;m.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>v.vista(b.dataset.v))})
+  scanMod().then(M=>M.ver3d(el,e,{scan:sc&&sc.ver!==false?sc:null,kind:i=>CI(i).k,z:i=>zOf(e,i),items:S.items3!==false,tex:i=>i.tex?TX.url.get(i.tex)||null:null})).then(v=>{if(S.tab!=='tres'){v.dispose();return}V3=v;m.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>v.vista(b.dataset.v))})
     .catch(x=>{console.warn(x);el.innerHTML='<div class="note" style="margin:20px">No se pudo abrir la vista 3D en este navegador.</div>'});
 }
 

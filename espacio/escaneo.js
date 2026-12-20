@@ -94,7 +94,7 @@ export async function ver3d(el,e,opts){
       // caras de BoxGeometry: +x, -x, +y, -y, +z, -z. El frente según el giro: 0 → -z, 90 → +x, 180 → +z, 270 → -x
       const fi={0:5,90:0,180:4,270:1}[i.rot%360];mat=[0,1,2,3,4,5].map(n=>n===fi?fm:(n===2&&k==='rug'?fm:new THREE.MeshLambertMaterial(base)))}
     else if(tu){const tx=new THREE.TextureLoader().load(tu);tx.colorSpace=THREE.SRGBColorSpace;mat=new THREE.MeshLambertMaterial({...base,color:0xffffff,map:tx})}
-    const m=new THREE.Mesh(geo,mat);m.position.set(i.x/100+ew/2,hh/2,i.y/100+ed/2);grp.add(m);
+    const m=new THREE.Mesh(geo,mat);m.position.set(i.x/100+ew/2,hh/2+(opts.z?opts.z(i):0)/100,i.y/100+ed/2);grp.add(m);
     const ed2=new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0x26302B,transparent:true,opacity:.35}));ed2.position.copy(m.position);grp.add(ed2)});
   cam.position.set(L/2+Math.max(L,W)*.2,Math.max(L,W)*.9,W/2+Math.max(L,W)*.95);ctl.target.set(L/2,0,W/2);ctl.update();
   // corte del techo: en las vistas general y desde arriba se quita lo que pasa de 2 m
