@@ -78,6 +78,11 @@ export async function ver3d(el,e,opts){
   if(!scanObj){const fl=new THREE.Mesh(new THREE.PlaneGeometry(L,W),new THREE.MeshLambertMaterial({color:0xD8C4A8}));fl.rotation.x=-Math.PI/2;fl.position.set(L/2,0,W/2);grp.add(fl)}
   const wallM=new THREE.MeshLambertMaterial({color:new THREE.Color(e.color||'#EBE6DC'),transparent:true,opacity:scanObj?.12:.55,side:THREE.DoubleSide,depthWrite:false});
   [[L/2,0,L,'t'],[L/2,W,L,'b'],[0,W/2,W,'l'],[L,W/2,W,'r']].forEach(([x,z,len,s])=>{const g=new THREE.Mesh(new THREE.BoxGeometry(s==='t'||s==='b'?len:.08,H,s==='t'||s==='b'?.08:len),wallM);g.position.set(x,H/2,z);grp.add(g)});
+  // puertas, ventanas y huecos en las paredes
+  (e.aberturas||[]).forEach(a=>{const hz=a.lado==='t'||a.lado==='b',an=a.ancho/100,z0=a.tipo==='ventana'?(a.antepecho||90)/100:0,al=Math.min((a.alto||(a.tipo==='ventana'?120:203))/100,H-z0),c=(a.pos+a.ancho/2)/100;
+    const col=a.tipo==='ventana'?0x9CC7DD:a.tipo==='puerta'?0x8B6B4E:0x2B332F,m=new THREE.Mesh(new THREE.BoxGeometry(hz?an:.12,al,hz?.12:an),new THREE.MeshLambertMaterial({color:col,transparent:a.tipo==='ventana',opacity:a.tipo==='ventana'?.75:1,side:THREE.DoubleSide}));
+    m.position.set(hz?c:(a.lado==='l'?0:L),z0+al/2,hz?(a.lado==='t'?0:W):c);grp.add(m);
+    const fr=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),new THREE.LineBasicMaterial({color:0xF4F5F1}));fr.position.copy(m.position);grp.add(fr)});
   const edge=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(L,H,W)),new THREE.LineBasicMaterial({color:0x24312C}));edge.position.set(L/2,H/2,W/2);grp.add(edge);
   // muebles como volúmenes con su color
   const showItems=opts.items!==false;
