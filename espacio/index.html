@@ -115,7 +115,7 @@ h2{margin:0;font-size:15px;font-weight:800}
     <div class="logo"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="1" y="1" width="28" height="28" rx="8" fill="#1F6F55"/><path d="M8 8h14v14H8z M8 15h7v7" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg><span>Espacio</span></div>
     <select id="spaceSel" class="pill" aria-label="Espacio"></select>
     <nav class="tabs" aria-label="Vistas">
-      <button data-tab="plan">Planta</button><button data-tab="elev">Alzado</button><button data-tab="tres">3D</button><button data-tab="rules">Reglas</button><button data-tab="casa">Casa</button>
+      <button data-tab="plan">Planta</button><button data-tab="elev">Alzado</button><button data-tab="tres">3D</button><button data-tab="prop">Propuestas</button><button data-tab="rules">Reglas</button><button data-tab="casa">Casa</button>
     </nav>
     <div class="row" style="gap:4px"><button class="ur" id="bUndo" aria-label="Deshacer" title="Deshacer">↶</button><button class="ur" id="bRedo" aria-label="Rehacer" title="Rehacer">↷</button></div>
     <button class="score" id="scoreBtn" aria-label="Ver puntuación"><span class="ring" id="ring"><span id="ringN">–</span></span><span class="sl" style="font-size:13px;font-weight:600;color:var(--ink2)">Armonía</span></button>
@@ -135,7 +135,7 @@ h2{margin:0;font-size:15px;font-weight:800}
 <script>
 'use strict';
 /* =========================================================
-   Espacio · fase 1 (planta manual y reglas, sin IA)
+   Espacio · planta, reglas, escaneo, fotos, propuestas y plantas
    Datos en localStorage con prefijo «esp.» (Pared usa «wp.»).
    ========================================================= */
 const $=id=>document.getElementById(id);
@@ -171,7 +171,10 @@ const CAT={
   sobremesa:{n:'Lámpara de mesa',w:25,d:25,h:50,k:'lamp',small:1,g:'Luz'},
   alfombra:{n:'Alfombra',w:240,d:170,h:1,k:'rug',g:'Textil y decoración'},
   cortina:{n:'Cortina',w:200,d:12,h:250,k:'curtain',g:'Textil y decoración'},
-  planta:{n:'Planta',w:40,d:40,h:120,k:'plant',g:'Textil y decoración'},
+  planta:{n:'Planta',w:40,d:40,h:120,k:'plant',g:'Plantas'},
+  plantap:{n:'Planta pequeña',w:25,d:25,h:40,k:'plant',g:'Plantas'},
+  plantag:{n:'Planta grande',w:60,d:60,h:180,k:'plant',g:'Plantas'},
+  colgante:{n:'Planta colgante',w:35,d:35,h:60,k:'plant',g:'Plantas'},
   espejo:{n:'Espejo de pie',w:60,d:8,h:170,k:'deco',g:'Textil y decoración'},
   radiador:{n:'Radiador',w:80,d:12,h:60,k:'fixed',src:'calor',r:30,g:'Elementos fijos'},
   estufa:{n:'Estufa',w:50,d:40,h:80,k:'fixed',src:'calor',r:60,g:'Elementos fijos'},
@@ -266,7 +269,7 @@ function boot(){
   if(!c&&S.casas.length)for(const m of S.casas){c=loadCasa(m.id);if(c)break}
   if(!c){c=casaEjemplo();S.casas=[]}
   S.casa=c;let ui={};try{ui=JSON.parse(lsGet(K.ui))||{}}catch(e){}
-  S.tab=['plan','elev','tres','rules','casa'].includes(ui.tab)?ui.tab:'plan';S.wall=SIDES.includes(ui.wall)?ui.wall:'b';
+  S.tab=['plan','elev','tres','prop','rules','casa'].includes(ui.tab)?ui.tab:'plan';S.wall=SIDES.includes(ui.wall)?ui.wall:'b';
   S.ei=Math.max(0,c.espacios.findIndex(e=>e.id===ui.esp));save();
 }
 
@@ -313,14 +316,21 @@ function ambiente(e){const it=e.items.filter(i=>i.st!=='quitar');
     ventanas:e.aberturas.filter(a=>a.tipo==='ventana').map(a=>({lado:a.lado,orient:compassOf(e,a.lado),ancho:a.ancho,alto:a.alto,antepecho:a.antepecho||0}))}}
 
 /* ---------- reglas ---------- */
+// zonas del rectángulo que quedan fuera de la forma real del espacio (se tratan como pared)
+function outCells(e){const c=e.contorno;if(!c||c.length<3)return [];const k=JSON.stringify(c)+e.L+'x'+e.W;if(e._oc&&e._oc.k===k)return e._oc.v;
+  const xs=[...new Set([0,e.L,...c.map(p=>clamp(p[0],0,e.L))])].sort((a,b)=>a-b),ys=[...new Set([0,e.W,...c.map(p=>clamp(p[1],0,e.W))])].sort((a,b)=>a-b),v=[];
+  for(let i=0;i+1<xs.length;i++)for(let j=0;j+1<ys.length;j++){if(xs[i+1]-xs[i]<1||ys[j+1]-ys[j]<1)continue;if(!inPoly([(xs[i]+xs[i+1])/2,(ys[j]+ys[j+1])/2],c))v.push({x0:xs[i],x1:xs[i+1],y0:ys[j],y1:ys[j+1]})}
+  Object.defineProperty(e,'_oc',{value:{k,v},enumerable:false,configurable:true,writable:true});return v}
+function floorArea(e){const c=e.contorno;if(!c||c.length<3)return e.L*e.W;let a=0;for(let i=0,j=c.length-1;i<c.length;j=i++)a+=(c[j][0]+c[i][0])*(c[j][1]-c[i][1]);return Math.abs(a/2)}
 function rules(e){
   const all=e.items.filter(i=>i.st!=='quitar'),out=[];
   const of=k=>all.filter(i=>CI(i).k===k),one=t=>all.find(i=>i.t===t);
   const add=(id,title,view,ref,val,st,msg,ids)=>out.push({id,title,view,ref,val,st,msg,ids:ids||[]});
-  const solid=all.filter(i=>!['rug','curtain'].includes(CI(i).k));
+  const solid=all.filter(i=>!['rug','curtain'].includes(CI(i).k)),OUT=outCells(e);
+  {const fuera=solid.filter(i=>OUT.some(o=>overlap(box(i),o)));if(OUT.length)add('fuera','Todo dentro de la habitación','Planta','nada fuera de la forma real',fuera.length?fuera.length+' fuera':'bien',fuera.length?'bad':'ok',fuera.length?nm(fuera[0])+(fuera.length>1?' y '+(fuera.length-1)+' más':'')+' queda fuera de la forma real del espacio (zona rayada).':'Todos los muebles caben en la forma real.',fuera.map(i=>i.id))}
   // 1 · puertas y huecos: paso de entrada y barrido
   e.aberturas.filter(a=>a.tipo!=='ventana').forEach((a,n)=>{
-    const ob=openBox(e,a),obs=solid.map(box),free=clearance(ob,inward[a.lado],obs,e);
+    const ob=openBox(e,a),obs=[...solid.map(box),...OUT],free=clearance(ob,inward[a.lado],obs,e);
     const who=free<90?solid.find(i=>Math.abs(clearance(ob,inward[a.lado],[box(i)],e)-free)<.5&&clearance(ob,inward[a.lado],[],e)>free+.5):null;
     const hits=a.tipo==='puerta'&&a.abre!=='fuera'?solid.filter(i=>overlap(box(i),swingBox(e,a))):[];
     const lbl=(a.tipo==='puerta'?'Puerta':'Hueco')+' · '+wallName(e,a.lado).replace('Pared ','');
@@ -352,10 +362,10 @@ function rules(e){
   const lect=all.find(i=>CI(i).read);if(lect&&seats.length){const near=seats.reduce((m,s)=>{const d=gap(box(lect),box(s));return !m||d<m.d?{s,d}:m},null);
     add('lect','Lámpara de lectura','Planta','junto a un asiento (< 30 cm)',fmt(near.d)+' cm',near.d<=30?'ok':near.d<=60?'warn':'bad',near.d<=30?'Bien colocada para leer junto a '+nml(near.s)+'.':'Acerca la lámpara a '+nml(near.s)+', del lado de la mano libre.',[lect.id,near.s.id])}
   // 5 · dormitorio, comedor, escritorio
-  of('bed').forEach(b=>{const bb=box(b),obs=solid.filter(i=>i!==b&&CI(i).k!=='night').map(box),side=frontSide(b),sides=side==='t'||side==='b'?['l','r']:['t','b'],cl=sides.map(s=>clearance(bb,s,obs,e)),foot=clearance(bb,side,obs,e),mn=Math.min(...cl),mx=Math.max(...cl),dbl=Math.min(b.w,b.d)>=135;
+  of('bed').forEach(b=>{const bb=box(b),obs=[...solid.filter(i=>i!==b&&CI(i).k!=='night').map(box),...OUT],side=frontSide(b),sides=side==='t'||side==='b'?['l','r']:['t','b'],cl=sides.map(s=>clearance(bb,s,obs,e)),foot=clearance(bb,side,obs,e),mn=Math.min(...cl),mx=Math.max(...cl),dbl=Math.min(b.w,b.d)>=135;
     const st=(dbl?mn>=60:mx>=60)&&foot>=60?'ok':(mx>=50&&foot>=45)?'warn':'bad';
     add('cama:'+b.id,'Paso alrededor de '+nml(b),'Planta',dbl?'60 cm a cada lado y a los pies':'60 cm a un lado y a los pies','lados '+cl.map(v=>fmt(v)).join(' / ')+' · pies '+fmt(foot)+' cm',st,st==='ok'?'Se hace la cama y se pasa sin esfuerzo.':dbl&&mn<60?'Un lado queda estrecho: en cama doble cada persona necesita su paso.':'Falta paso a los pies o en el lateral.',[b.id])});
-  of('dining').forEach(t=>{const tb=box(t),obs=solid.filter(i=>i!==t&&CI(i).k!=='chair').map(box),cl=SIDES.map(s=>clearance(tb,s,obs,e)),mn=Math.min(...cl);
+  of('dining').forEach(t=>{const tb=box(t),obs=[...solid.filter(i=>i!==t&&CI(i).k!=='chair').map(box),...OUT],cl=SIDES.map(s=>clearance(tb,s,obs,e)),mn=Math.min(...cl);
     add('com:'+t.id,'Espacio alrededor de '+nml(t),'Planta','≥ 75–90 cm detrás de las sillas',fmt(mn)+' cm',mn>=90?'ok':mn>=75?'warn':'bad',mn>=90?'Las sillas se apartan y se pasa por detrás.':mn>=75?'Se puede sentar, pero no pasar por detrás de alguien sentado.':'Las sillas no tienen sitio para separarse de la mesa.',[t.id])});
   of('desk').forEach(t=>{const wins=e.aberturas.filter(a=>a.tipo==='ventana');if(!wins.length)return;const tb=box(t);const near=wins.some(a=>gap(tb,openBox(e,a))<150);
     add('esc:'+t.id,'Luz natural en '+nml(t),'Planta','cerca de una ventana, de lado',near?'cerca':'lejos',near?'ok':'warn',near?'Recibe luz natural.':'Acércalo a una ventana, con la luz entrando de lado.',[t.id])});
@@ -382,12 +392,57 @@ function rules(e){
       add('hum','Materiales que aguantan la humedad','Planta',bath?'baño: humedad alta':'≥ 60 cm de ducha y bañera',w?nm(w.i)+(w.src?' · '+fmt(w.g)+' cm':''):'sin riesgos',w?(w.sev===2?'bad':'warn'):'ok',w?nm(w.i)+(w.i.material?' ('+w.i.material+')':'')+(w.src?' está a '+fmt(w.g)+' cm de '+nml(w.src):' está en un baño')+': con la humedad se hincha o coge moho. Elige madera tratada, cerámica, metal o plástico, o sepáralo.':'Nada sensible a la humedad cerca del agua.',w?[w.i.id]:[])}
     if(bath)add('ventbano','Ventilación del baño','Planta','ventana o extractor',e.aberturas.some(a=>a.tipo==='ventana')?'con ventana':'sin ventana',e.aberturas.some(a=>a.tipo==='ventana')?'ok':'warn',e.aberturas.some(a=>a.tipo==='ventana')?'La humedad puede salir por la ventana.':'Sin ventana: asegúrate de que hay extractor, o la humedad se queda.',[])}
   // 10 · suelo libre y peso visual
-  if(all.length){let occ=0;solid.forEach(i=>{const x=eff(i);occ+=x.w*x.d});const sat=occ/(e.L*e.W)*100,lim=e.tipo==='cocina'||e.tipo==='bano'?55:e.tipo==='dormitorio'?45:35;
+  if(all.length){let occ=0;solid.forEach(i=>{const x=eff(i);occ+=x.w*x.d});const sat=occ/floorArea(e)*100,lim=e.tipo==='cocina'||e.tipo==='bano'?55:e.tipo==='dormitorio'?45:35;
     add('sat','Espacio libre en el suelo','Las dos','ocupación < '+lim+' %',fmt(sat)+' %',sat<lim?'ok':sat<lim+10?'warn':'bad',sat<lim?'La habitación respira.':'Mucho suelo ocupado: valora quitar algo o elegir piezas más ligeras.',[]);
     if(!['bano','cocina','pasillo'].includes(e.tipo)){const bl=balance(e,all),m=Math.min(bl.l,100-bl.l),mv=Math.min(bl.t,100-bl.t),mm=Math.min(m,mv),ax=m<=mv?'izquierda / derecha':'arriba / abajo',val=m<=mv?fmt(bl.l)+' / '+fmt(100-bl.l):fmt(bl.t)+' / '+fmt(100-bl.t);
     add('peso','Equilibrio de peso visual','Las dos','lados parecidos ('+ax+')',val,mm>=38?'ok':mm>=28?'warn':'bad',mm>=38?'Ningún lado pesa demasiado.':'Un lado concentra el peso: muebles altos, grandes u oscuros. Reparte alguno al lado opuesto.',[])}}
+  colorRules(e,add);plantRules(e,all,add);
   const ig=new Set(e.ignorar||[]);out.forEach(r=>{r.off=ig.has(r.id)||ig.has(r.id.split(':')[0])});
   return out}
+/* ---------- plantas: luz, maceta y armonía ---------- */
+const LUZ={baja:'Poca luz',media:'Luz media',alta:'Mucha luz'};const MACETAS=['','terracota','cerámica esmaltada','plástico','fibra natural','metal','madera','cemento'];
+// luz estimada en el punto: ventana más cercana, su orientación (hemisferio norte: sur > este/oeste > norte) y la distancia
+function luzEn(e,p){let best=null;e.aberturas.filter(a=>a.tipo==='ventana').forEach(a=>{const b=openBox(e,a),q={x:(b.x0+b.x1)/2,y:(b.y0+b.y1)/2},d=dist(p,q),o=compassOf(e,a.lado),base=o==='S'?3:o==='N'?1:2,k=base-(d>250?2:d>110?1:0)+(a.ancho>=160?.5:0);if(!best||k>best.k)best={k,d,o,a}});
+  if(!best)return {nivel:'baja',txt:'sin ventana'};const n=best.k>=2.5?'alta':best.k>=1.5?'media':'baja';return {nivel:n,txt:`ventana ${CNAME[best.o]} a ${fmt(best.d/100,1)} m`}}
+function plantRules(e,all,add){const ord={baja:0,media:1,alta:2},amb=ambiente(e);
+  all.filter(i=>CI(i).k==='plant').forEach(i=>{const L=luzEn(e,ctr(i)),need=i.luz||'media',d=ord[L.nivel]-ord[need];
+    add('luzp:'+i.id,'Luz para '+nml(i),'Planta','necesita '+LUZ[need].toLowerCase(),LUZ[L.nivel]+' ('+L.txt+')',d===0?'ok':Math.abs(d)===1?'warn':'bad',d===0?'Recibe la luz que necesita.':d<0?'Le falta luz: acércala a una ventana (mejor sur, este u oeste) o elige una especie de poca luz.':'Demasiada luz directa para lo que pide: sepárala un poco de la ventana o filtra con una cortina.',[i.id]);
+    const calor=all.some(s=>CI(s).src==='calor'&&gap(box(s),box(i))<100),hum=amb.humedad==='alta'||all.some(s=>CI(s).src==='agua'&&gap(box(s),box(i))<80),m=i.maceta||'';
+    let st='ok',msg='';if(m==='terracota'&&calor){st='warn';msg='La terracota pierde agua rápido y al lado de la calefacción se seca enseguida: mejor cerámica esmaltada o plástico con cubremaceta.'}
+    else if((m==='madera'||m==='fibra natural')&&hum){st='warn';msg='Con humedad la madera y la fibra se estropean: usa una maceta interior de plástico y un plato.'}
+    else if(i.h>=120&&i.st==='mover'&&m&&m!=='plástico'&&m!=='fibra natural'){st='warn';msg='Planta grande que vas a mover: pon un plato con ruedas o una maceta ligera.'}
+    if(m)add('mac:'+i.id,'Maceta de '+nml(i),'Planta',hum?'humedad alta':calor?'cerca del calor':'uso normal',m,st,msg||'Buena maceta para este sitio.',[i.id])})}
+function consejoMaceta(e,i){const amb=ambiente(e),all=e.items,calor=all.some(s=>CI(s).src==='calor'&&gap(box(s),box(i))<100),hum=amb.humedad==='alta',pal=paleta(e),viv=pal.find(x=>!x.f.startsWith('neutro')),t=[];
+  t.push(hum?'Humedad alta: cerámica esmaltada o plástico; evita madera y fibra sin forro.':calor?'Cerca del calor: cerámica esmaltada o plástico (la terracota se seca muy rápido).':'Terracota si te gusta regar a menudo y es de interior seco; cerámica esmaltada si quieres espaciar riegos.');
+  if(i.h>=120)t.push('Grande: maceta pesada y estable, o plato con ruedas si la vas a mover por estaciones.');
+  t.push(viv?`Color: un neutro que ya esté en la habitación, o repite el ${viv.f} para unir la planta con el resto.`:'Color: con una habitación neutra, la maceta puede ser el acento (un color vivo o una textura).');
+  return t}
+
+/* ---------- color y estilo ---------- */
+function hsl(hex){const m=/^#?([0-9a-f]{6})$/i.exec(hex||'');if(!m)return null;const n=parseInt(m[1],16);let r=(n>>16&255)/255,g=(n>>8&255)/255,b=(n&255)/255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2;let h=0,s=0;
+  if(mx!==mn){const d=mx-mn;s=l>.5?d/(2-mx-mn):d/(mx+mn);h=mx===r?((g-b)/d+(g<b?6:0)):mx===g?(b-r)/d+2:(r-g)/d+4;h*=60}return {h,s,l}}
+const FAM=['rojo','naranja','ocre','amarillo','lima','verde','verde agua','turquesa','azul','añil','violeta','rosa'];
+// familia de color: neutros (claros, medios, oscuros, cálidos) o una de 12 familias de tono
+function familia(hex){const c=hsl(hex);if(!c)return null;if(c.s<.16||c.l>.93||c.l<.1)return c.l>.72?'neutro claro':c.l<.3?'neutro oscuro':'neutro medio';if(c.s<.3&&c.h>15&&c.h<60)return 'neutro cálido';return FAM[Math.floor(((c.h+15)%360)/30)]}
+// reparto de color de un espacio: paredes, suelo de muebles, textiles… ponderado por superficie visible
+function paleta(e){const w={},add=(hex,v)=>{const f=familia(hex);if(!f||!v)return;w[f]=(w[f]||0)+v};
+  add(e.color||'#EBE6DC',(e.L+e.W)*2*e.H*.6);
+  e.items.filter(i=>i.st!=='quitar'&&CI(i).k!=='fixed').forEach(i=>{if(!i.color)return;const x=eff(i),v=x.w*x.d+Math.max(x.w,x.d)*i.h;add(i.color,v*(i.color2?.75:1));if(i.color2)add(i.color2,v*.2);if(i.color3)add(i.color3,v*.05)});
+  const tot=Object.values(w).reduce((a,b)=>a+b,0)||1;return Object.entries(w).map(([f,v])=>({f,p:v/tot*100})).sort((a,b)=>b.p-a.p)}
+function colorRules(e,add){const conColor=e.items.filter(i=>i.st!=='quitar'&&i.color&&CI(i).k!=='fixed');if(conColor.length<3)return;
+  const pal=paleta(e),vivos=pal.filter(x=>!x.f.startsWith('neutro')&&x.p>=2),top=pal[0],acento=vivos.find(x=>x.p>=2&&x.p<=20);
+  add('color','Colores: 60-30-10','Las dos','dominante ~60 %, secundario ~30 %, acento ~10 %',pal.slice(0,3).map(x=>x.f+' '+fmt(x.p)+' %').join(' · '),
+    vivos.length>4?'bad':vivos.length>3||top.p<40?'warn':'ok',
+    vivos.length>4?`Hay ${vivos.length} familias de color vivas (${vivos.map(x=>x.f).join(', ')}): la habitación se ve inquieta. Quédate con dos o tres y repite el acento en dos o tres objetos.`:
+    vivos.length>3?`Cuatro familias de color compiten (${vivos.map(x=>x.f).join(', ')}). Pasa alguna a un neutro.`:top.p<40?'Ningún color domina: elige uno base (paredes, sofá o alfombra grande) y deja los demás como apoyo.':
+    acento?`Base ${top.f}, con ${acento.f} de acento. Repite el acento en 2–3 objetos pequeños (cojines, macetas, cuadros) para unir la habitación.`:'Buena base. Si la ves plana, añade un acento de color en objetos pequeños.',[]);
+  const mats=[...new Set(e.items.filter(i=>i.st!=='quitar'&&i.material).map(i=>i.material))];
+  if(mats.length>=3)add('mat','Materiales','Las dos','3–4 materiales que se repitan',mats.length+' materiales',mats.length<=4?'ok':mats.length<=5?'warn':'bad',mats.length<=4?'Materiales contenidos ('+mats.join(', ')+').':'Muchos materiales distintos ('+mats.join(', ')+'): repite los principales en varias piezas y quita alguno.',[])}
+// coherencia entre espacios que se ven entre sí
+function casaRules(c){const out=[];c.conexiones.filter(k=>k.seVen).forEach(k=>{const a=c.espacios.find(e=>e.id===k.a),b=c.espacios.find(e=>e.id===k.b);if(!a||!b)return;
+    const fa=new Set(paleta(a).filter(x=>x.p>=3).map(x=>x.f)),fb=new Set(paleta(b).filter(x=>x.p>=3).map(x=>x.f)),ma=new Set(a.items.map(i=>i.material).filter(Boolean)),mb=new Set(b.items.map(i=>i.material).filter(Boolean));
+    const colores=[...fa].filter(f=>fb.has(f)&&!f.startsWith('neutro')),neutros=[...fa].filter(f=>fb.has(f)&&f.startsWith('neutro')),mats=[...ma].filter(m=>mb.has(m));
+    const ok=colores.length||mats.length;out.push({a,b,st:ok?'ok':neutros.length?'warn':'bad',msg:ok?`Hilo conductor: ${[...colores,...mats].join(', ')}.`:neutros.length?'Solo comparten neutros. Repite un color o un material en los dos para que se lean como una casa.':'No comparten color ni material: se ven como dos casas distintas.'})});return out}
 function balance(e,all){let L=0,T=0,Tp=0;all.forEach(i=>{const b=box(i),x=eff(i),w=weight(i);if(!w)return;L+=w*clamp((e.L/2-b.x0)/x.w,0,1);Tp+=w*clamp((e.W/2-b.y0)/x.d,0,1);T+=w});return {l:T?L/T*100:50,t:T?Tp/T*100:50}}
 function score(rs){const on=rs.filter(r=>!r.off);if(!on.length)return 100;let p=0;on.forEach(r=>p+=r.st==='ok'?1:r.st==='warn'?.5:0);return Math.round(p/on.length*100)}
 const scoreColor=s=>s>=85?'#1F6F55':s>=65?'#B7801C':'#C2542C';
@@ -407,7 +462,7 @@ function render(){
   $('ring').style.background=`conic-gradient(${scoreColor(sc)} ${sc*3.6}deg,#E6E9E3 0)`;$('ringN').textContent=sc;
   $('spaceSel').innerHTML=S.casa.espacios.map((x,i)=>`<option value="${i}"${i===S.ei?' selected':''}>${esc(x.nombre)} · ${fmt(x.L/100,2)} × ${fmt(x.W/100,2)} m</option>`).join('')+'<option value="+">＋ Nuevo espacio…</option>';
   if(S.tab!=='tres'&&V3){V3.dispose();V3=null}
-  ({plan:renderPlan,elev:renderElev,tres:renderTres,rules:renderRules,casa:renderCasa})[S.tab](e,rs,sc);
+  ({plan:renderPlan,elev:renderElev,tres:renderTres,prop:renderProp,rules:renderRules,casa:renderCasa})[S.tab](e,rs,sc);
 }
 
 /* ---------- escaneo 3D (módulo aparte, se carga al usarlo) ---------- */
@@ -555,6 +610,10 @@ function renderPlanAside(e,rs,sc){
       <div class="grid2"><label class="field">Dibujo<select id="iDib">${Object.entries(DIBUJOS).map(([k,v])=>`<option value="${k}"${k===(it.dibujo||'liso')?' selected':''}>${v}</option>`).join('')}</select></label><label class="field">Color principal<input type="color" id="iColor" value="${it.color||rgbHex(KC[c.k].bg)}"></label></div>
       ${it.dibujo&&it.dibujo!=='liso'?`<div class="grid2"><label class="field">${it.dibujo==='dostonos'?'Color de arriba':'Segundo color'}<input type="color" id="iColor2" value="${it.color2||'#8A7A68'}"></label>${it.dibujo==='dostonos'?'':`<label class="field">Tercer color<input type="color" id="iColor3" value="${it.color3||it.color2||'#8A7A68'}"></label>`}</div>`:''}
       <div class="grid2"><label class="field">Material<select id="iMat">${MATS.map(m=>`<option value="${m}"${m===(it.material||'')?' selected':''}>${m||'—'}</option>`).join('')}</select></label></div>
+      ${c.k==='plant'?`<div class="list" style="background:#F3F7F1;border-radius:14px;padding:12px"><b style="font-size:13px">Planta</b>
+        <div class="grid2"><label class="field">Luz que necesita<select id="pLuz">${Object.entries(LUZ).map(([k,v])=>`<option value="${k}"${k===(it.luz||'media')?' selected':''}>${v}</option>`).join('')}</select></label><label class="field">Maceta<select id="pMac">${MACETAS.map(m=>`<option value="${m}"${m===(it.maceta||'')?' selected':''}>${m||'—'}</option>`).join('')}</select></label></div>
+        <div class="hint" style="font-size:12px">Aquí: ${(()=>{const L=luzEn(e,ctr(it));return LUZ[L.nivel].toLowerCase()+' ('+L.txt+')'})()}</div>
+        ${consejoMaceta(e,it).map(t=>`<div style="font-size:12px;line-height:1.45;color:var(--ink2)">· ${esc(t)}</div>`).join('')}</div>`:''}
       ${c.k==='fixed'?'':`<div class="list"><div style="font-size:13px;font-weight:600;color:var(--ink2)">En la redistribución</div><div class="seg" style="grid-template-columns:repeat(3,1fr)">${[['conservar','Conservar'],['mover','Mover'],['quitar','Quitar']].map(o=>`<button data-st="${o[0]}" class="${it.st===o[0]?'on':''}" style="${it.st===o[0]&&o[0]==='quitar'?'color:#A8431F':''}">${o[1]}</button>`).join('')}</div></div>`}
       <div class="grid3"><button class="btn" id="iRot">↻ Girar</button><button class="btn" id="iDup">Duplicar</button><button class="btn red" id="iDel">Quitar</button></div>
       ${c.src?`<div class="note" style="background:#FFF6F2">${c.src==='agua'?'Fuente de humedad':c.src==='fuego'?'Fuego de cocina':c.src==='aire'?'Salida de aire':'Fuente de calor'}: la zona sombreada (${c.r||0} cm) es la que las reglas vigilan.</div>`:''}
@@ -572,6 +631,8 @@ function renderPlanAside(e,rs,sc){
       <label class="field">Arriba del plano mira al<select id="eArr">${COMPASS.map(c=>`<option value="${c}"${c===e.arriba?' selected':''}>${CNAME[c][0].toUpperCase()+CNAME[c].slice(1)}</option>`).join('')}</select></label></div>
       <div class="list">${stepper('L','Largo',e.L,100,3000)}${stepper('W','Ancho',e.W,100,3000)}${stepper('H','Alto',e.H,180,600)}</div>
       <label class="field">Color de las paredes<input type="color" id="eColor" value="${e.color||'#EBE6DC'}"></label>
+      <div class="list"><div class="between"><span style="font-size:13px;font-weight:600;color:var(--ink2)">Forma</span><select id="eForma" style="height:38px;border:1px solid var(--line2);border-radius:10px;padding:0 8px;background:#fff">${[['rect','Rectangular'],['tl','En L (falta arriba izq.)'],['tr','En L (falta arriba der.)'],['bl','En L (falta abajo izq.)'],['br','En L (falta abajo der.)'],...(e.contorno&&!e.recorte?[['dxf','Forma del plano importado']]:[])].map(([k,v])=>`<option value="${k}"${k===(e.recorte?e.recorte.esquina:e.contorno?'dxf':'rect')?' selected':''}>${v}</option>`).join('')}</select></div>
+      ${e.recorte?stepper('rcw','Hueco: ancho',e.recorte.w,20,e.L-50)+stepper('rch','Hueco: fondo',e.recorte.h,20,e.W-50):''}</div>
       <div class="note">Mide con cinta el largo, el ancho y el alto: mandan sobre todo lo demás. Toca un mueble para editarlo, o una puerta o ventana para moverla.</div><div class="sep"></div>${scanPanel(e)}`}
   const on=rs.filter(r=>!r.off),nOk=on.filter(r=>r.st==='ok').length,nW=on.filter(r=>r.st==='warn').length,nB=on.filter(r=>r.st==='bad').length;
   const iss=on.filter(r=>r.st!=='ok').sort((x,y)=>(x.st==='bad'?0:1)-(y.st==='bad'?0:1)).slice(0,3);
@@ -601,6 +662,7 @@ function bindAside(e){
   const setNum=(key,v)=>{v=Math.round(+v);if(!isFinite(v))return;
     if(it){if(key==='pulgadas'){it.pulgadas=clamp(v,20,120)}else{it[key]=clamp(v,key==='h'?1:5,1000);const x=eff(it);it.x=clamp(it.x,0,Math.max(0,e.L-x.w));it.y=clamp(it.y,0,Math.max(0,e.W-x.d))}}
     else if(op){if(key==='pos')op.pos=clamp(v,0,wallLen(e,op.lado)-op.ancho);else if(key==='ancho'){op.ancho=clamp(v,30,wallLen(e,op.lado));op.pos=clamp(op.pos,0,wallLen(e,op.lado)-op.ancho)}else op[key]=clamp(v,0,600)}
+    else if(key==='rcw'||key==='rch'){e.recorte[key==='rcw'?'w':'h']=clamp(v,20,(key==='rcw'?e.L:e.W)-50);e.contorno=contornoL(e)}
     else if(key==='srot'){e.escaneo.rot=((v+540)%360)-180}
     else if(key==='scorte'){e.escaneo.corte=clamp(v,30,250)/100}
     else{e[key]=clamp(v,key==='H'?180:100,3000);fitRoom(e)}
@@ -609,6 +671,7 @@ function bindAside(e){
   a.querySelectorAll('[data-dec]').forEach(b=>b.onclick=()=>{const k=b.dataset.dec,cur=+(a.querySelector(`[data-num="${k}"]`).value);setNum(k,cur-(k==='pulgadas'||k==='srot'?1:5))});
   a.querySelectorAll('[data-num]').forEach(n=>{n.onchange=()=>setNum(n.dataset.num,n.value);n.onkeydown=ev=>{if(ev.key==='Enter')n.blur()}});
   if(it){$('iName').onchange=ev=>{const v=ev.target.value.trim();it.nombre=v&&v!==CI(it).n?v:'';commit()};
+    $('pLuz')&&($('pLuz').onchange=ev=>{it.luz=ev.target.value;commit()});$('pMac')&&($('pMac').onchange=ev=>{it.maceta=ev.target.value;commit()});
     $('iNoTex')&&($('iNoTex').onclick=()=>{it.tex='';commit()});$('iColor').onchange=ev=>{it.color=ev.target.value;commit()};$('iDib').onchange=ev=>{it.dibujo=ev.target.value==='liso'?'':ev.target.value;if(it.dibujo&&!it.color)it.color=rgbHex(KC[CI(it).k].bg);commit()};
     $('iColor2')&&($('iColor2').onchange=ev=>{it.color2=ev.target.value;commit()});$('iColor3')&&($('iColor3').onchange=ev=>{it.color3=ev.target.value;commit()});$('iMat').onchange=ev=>{it.material=ev.target.value;commit()};
     a.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{it.st=b.dataset.st;commit()});
@@ -620,7 +683,7 @@ function bindAside(e){
     a.querySelectorAll('[data-abre]').forEach(b=>b.onclick=()=>{op.abre=b.dataset.abre;commit()});
     $('oHinge')&&($('oHinge').onclick=()=>{op.bisagra=op.bisagra==='b'?'a':'b';commit()});
     $('oDel').onclick=()=>{e.aberturas=e.aberturas.filter(q=>q!==op);S.sel=null;commit()}}
-  else{bindScan(e);$('eName').onchange=ev=>{e.nombre=ev.target.value.trim()||'Espacio';commit()};$('eTipo').onchange=ev=>{e.tipo=ev.target.value;commit()};
+  else{bindScan(e);$('eForma').onchange=ev=>{const v=ev.target.value;if(v==='rect'){delete e.contorno;delete e.recorte}else if(v!=='dxf'){e.recorte={esquina:v,w:e.recorte?.w||Math.round(e.L/3/5)*5,h:e.recorte?.h||Math.round(e.W/3/5)*5};e.contorno=contornoL(e)}commit()};$('eName').onchange=ev=>{e.nombre=ev.target.value.trim()||'Espacio';commit()};$('eTipo').onchange=ev=>{e.tipo=ev.target.value;commit()};
     $('eArr').onchange=ev=>{e.arriba=ev.target.value;commit()};$('eColor').onchange=ev=>{e.color=ev.target.value;commit()}}
 }
 function bindScan(e){const sc=e.escaneo,commit=()=>{save();render()};
@@ -631,7 +694,9 @@ function bindScan(e){const sc=e.escaneo,commit=()=>{save();render()};
   document.querySelectorAll('[data-srot]').forEach(b=>b.onclick=()=>{sc.rot=(((sc.rot||0)+ +b.dataset.srot)+540)%360-180;commit()});
   $('sOp').oninput=ev=>{sc.op=+ev.target.value/100;drawPlan(e,rules(e))};$('sOp').onchange=()=>save();
   $('sDel').onclick=()=>{const id=sc.id;delete e.escaneo;S.moveScan=false;commit();if(!S.casa.espacios.some(x=>x.escaneo?.id===id))scanMod().then(M=>M.borrar(id)).catch(()=>{});toast('Escaneo quitado')}}
-function fitRoom(e){e.items.forEach(i=>{const x=eff(i);i.x=clamp(i.x,0,Math.max(0,e.L-x.w));i.y=clamp(i.y,0,Math.max(0,e.W-x.d))});e.aberturas.forEach(a=>{a.ancho=Math.min(a.ancho,wallLen(e,a.lado));a.pos=clamp(a.pos,0,wallLen(e,a.lado)-a.ancho)})}
+function contornoL(e){const r=e.recorte,L=e.L,W=e.W,w=r.w,h=r.h;
+  return {tl:[[w,0],[L,0],[L,W],[0,W],[0,h],[w,h]],tr:[[0,0],[L-w,0],[L-w,h],[L,h],[L,W],[0,W]],bl:[[0,0],[L,0],[L,W],[w,W],[w,W-h],[0,W-h]],br:[[0,0],[L,0],[L,W-h],[L-w,W-h],[L-w,W],[0,W]]}[r.esquina]}
+function fitRoom(e){if(e.recorte){e.recorte.w=clamp(e.recorte.w,20,e.L-50);e.recorte.h=clamp(e.recorte.h,20,e.W-50);e.contorno=contornoL(e)}e.items.forEach(i=>{const x=eff(i);i.x=clamp(i.x,0,Math.max(0,e.L-x.w));i.y=clamp(i.y,0,Math.max(0,e.W-x.d))});e.aberturas.forEach(a=>{a.ancho=Math.min(a.ancho,wallLen(e,a.lado));a.pos=clamp(a.pos,0,wallLen(e,a.lado)-a.ancho)})}
 function addItem(t){const e=E(),n=mueble(t,0,0);const c=CAT[t];
   // los elementos de pared se colocan pegados a la pared de abajo; el resto, en el centro
   if(c.k==='fixed'||c.k==='curtain'||c.k==='store'||c.k==='tv'){n.rot=0;n.x=snap((e.L-n.w)/2);n.y=e.W-n.d}
@@ -666,7 +731,8 @@ Reglas:
 - "ancho" (de lado a lado visto de frente), "fondo" y "alto" en cm reales. Usa como escala las medidas de la habitación, las puertas (unos 203 cm de alto) y los muebles de medida estándar.
 - "colores": de 1 a 3 colores en hexadecimal, del principal al de detalle. "dibujo": liso, dostonos, rayas, cuadros, geometrico, floral, veteado, trenzado o jaspeado. "material": madera, tela, piel, metal, cristal, piedra, cerámica, plástico, fibra natural o papel.
 - "foto": número de la foto (1, 2, 3… en el orden en que te las mando) donde mejor se ve el objeto de frente. "recorte": [x, y, ancho, alto] en % de esa foto, ajustado al objeto.
-- "confianza": alta, media o baja, según lo seguro que estés de la medida y la posición.`}
+- "confianza": alta, media o baja, según lo seguro que estés de la medida y la posición.
+- Para plantas añade "especie" si la reconoces, "luz" (baja, media o alta, la que necesita esa especie) y "maceta" (terracota, cerámica esmaltada, plástico, fibra natural, metal, madera o cemento).`}
 function openFotos(){const e=E(),sh=$('sheet');S.fotos=S.fotos||[];
   sh.innerHTML=`<div><div class="between"><h1>Muebles desde fotos</h1><button class="btn" id="shX">Cerrar</button></div>
     <div class="list"><div class="row"><span class="ring" style="width:26px;height:26px;background:var(--ink);color:#fff;font-weight:800;font-size:12px">1</span><b>Pide el análisis a Claude</b></div>
@@ -694,6 +760,7 @@ function leerRespuesta(e){let arr;try{arr=parseIA($('fJson').value)}catch(x){toa
     const x=eff(n);n.x=clamp(Math.round(+o.x||0),0,Math.max(0,e.L-x.w));n.y=clamp(Math.round(+o.y||0),0,Math.max(0,e.W-x.d));
     const cs=(o.colores||[]).map(hexOk).filter(Boolean);n.color=cs[0]||'';n.color2=cs[1]||'';n.color3=cs[2]||'';n.dibujo=DIBUJOS[o.dibujo]&&o.dibujo!=='liso'?o.dibujo:'';if(n.dibujo&&!n.color2)n.dibujo='';
     n.material=MATS.includes(o.material)?o.material:'';n.nombre=String(o.nombre||'').slice(0,60);if(n.nombre===CAT[t].n)n.nombre='';n.conf=['alta','media','baja'].includes(o.confianza)?o.confianza:'';
+    if(CI(n).k==='plant'){if(LUZ[o.luz])n.luz=o.luz;if(MACETAS.includes(o.maceta))n.maceta=o.maceta;if(o.especie)n.nombre=String(o.especie).slice(0,60)}
     n._foto=+o.foto||0;n._rec=Array.isArray(o.recorte)&&o.recorte.length===4?o.recorte.map(Number):null;n._ok=true;return n});
   S.fotosItems=items;
   $('fPrev').innerHTML=`<div class="sep"></div><div class="between" style="margin-top:12px"><h2>${items.length} objetos encontrados</h2><button class="btn acc" id="fGo">Añadir los marcados</button></div>
@@ -717,6 +784,10 @@ async function recortar(n,max){const f=S.fotos&&S.fotos[n._foto-1];if(!f||!n._re
 function closeSheet(){$('sheet').classList.add('hide');$('sheet').innerHTML=''}
 
 /* ---------- alzado ---------- */
+// composiciones de Pared que se abrieron desde esta pared (Pared guarda d.esp={espacio,lado})
+function dePared(e,side){const comps=[];try{const ps=JSON.parse(localStorage.getItem('wp.projects')||'[]');for(const p of ps){const d=JSON.parse(localStorage.getItem('wp.p.'+p.id)||'null');(d?.comps||[]).forEach(c=>comps.push(c))}
+  JSON.parse(localStorage.getItem('wp.comps')||'[]').forEach(c=>{if(!comps.some(x=>x.id===c.id))comps.push(c)})}catch(x){}
+  return comps.filter(c=>c.esp&&c.esp.espacio===e.id&&c.esp.lado===side&&c.frames?.length).pop()||null}
 function wallItems(e,side){const L=wallLen(e,side),out=[];
   e.items.forEach(i=>{if(i.st==='quitar'||CI(i).k==='rug')return;const b=box(i);if(wallDist(e,b,side)>60)return;
     let a0,a1;// posición vista desde dentro, de izquierda a derecha
@@ -735,6 +806,7 @@ function renderElev(e){
     if(w.o){const o=w.o;s+=`<rect x="${x}" y="${H-w.z-w.h}" width="${wd}" height="${w.h}" fill="${o.tipo==='ventana'?'#DCEBF3':'#fff'}" stroke="${o.tipo==='ventana'?'#9DB9C9':'#9AA59F'}" stroke-width="${fs*.12}"/><text x="${x+wd/2}" y="${H-w.z-w.h/2}" font-size="${fs*.7}" font-weight="600" fill="#56615B" text-anchor="middle">${{puerta:'Puerta',ventana:'Ventana',hueco:'Hueco'}[o.tipo]}</text>`}
     else{const c=KC[CI(w.i).k],tu=texUrl(w.i.tex);if(tu){s+=`<image href="${tu}" x="${x}" y="${H-w.h}" width="${wd}" height="${w.h}" preserveAspectRatio="xMidYMax meet"/>`;return}s+=`<defs>${patDef(w.i,c.bg,true)}</defs>`;s+=`<rect x="${x}" y="${H-w.h}" width="${wd}" height="${w.h}" rx="${fs*.25}" fill="${patFill(w.i,c.bg,true)}" stroke="${c.bd}" stroke-width="${fs*.1}"/>${wd>=fs*3.2?`<text x="${x+wd/2}" y="${H-fs*.6}" font-size="${fs*.7}" font-weight="600" fill="#26302B" text-anchor="middle">${esc(nm(w.i).split(' ')[0])}</text>`:''}`;
       if(CI(w.i).k==='tv'){const tw=(+w.i.pulgadas||55)*2.54*.87,th=tw*.5625;s+=`<rect x="${x+wd/2-tw/2}" y="${H-w.h-th-10}" width="${tw}" height="${th}" fill="#2A302D" rx="2"/>`}}});
+  const comp=dePared(e,side);if(comp){const k=L/(comp.wall?.w||L),kh=H/(comp.wall?.h||H);comp.frames.forEach(f=>{s+=`<rect x="${f.x*k}" y="${f.y*kh}" width="${f.w*k}" height="${f.h*kh}" fill="#F6F1E8" stroke="#8B6B4E" stroke-width="${fs*.25}"/><rect x="${f.x*k+f.w*k*.12}" y="${f.y*kh+f.h*kh*.12}" width="${f.w*k*.76}" height="${f.h*kh*.76}" fill="#D9CFC0"/>`})}
   s+=`<line x1="0" y1="${H-147.5}" x2="${L}" y2="${H-147.5}" stroke="#1F6F55" stroke-dasharray="${fs*.4} ${fs*.3}" stroke-width="${fs*.08}"/>
     <text x="${fs*.4}" y="${H-150-fs*.5}" font-size="${fs*.75}" font-weight="700" fill="#1F6F55" stroke="${e.color||'#FBFAF7'}" stroke-width="${fs*.25}" paint-order="stroke">Centro de cuadros 145–150 cm</text></svg>`;
   m.innerHTML=`<div class="bar">${SIDES.map(sd=>`<button class="chipbtn" data-w="${sd}" style="${sd===side?'background:var(--ink);color:#fff;border-color:var(--ink)':''}">${wallName(e,sd)}</button>`).join('')}<span class="hint" style="margin-left:auto;white-space:nowrap">Vista desde dentro de la habitación</span></div>
@@ -745,11 +817,93 @@ function renderElev(e){
   $('aside').innerHTML=`<div style="display:flex;flex-direction:column;gap:4px"><div class="lab">Alzado</div><div class="big">${wallName(e,side)}</div><div class="hint">${fmt(L)} × ${fmt(H)} cm</div></div>
     <div class="list"><div class="between" style="font-size:13px"><span style="font-weight:600;color:var(--ink2)">Pared ocupada</span><b>${fmt(sat)} %</b></div><div class="meter"><div style="width:${sat}%;background:var(--acc)"></div></div><div class="hint" style="font-size:12px">Referencia: dejar al menos un 40 % libre</div></div>
     <div class="card"><b style="font-size:13px">Delante de esta pared</b><div style="font-size:12px;line-height:1.5;color:var(--mut)">${ws.filter(w=>w.i).map(w=>esc(nm(w.i))+' ('+fmt(w.a1-w.a0)+' cm)').join(' · ')||'Nada a menos de 60 cm.'}</div></div>
+    ${(()=>{const comp=dePared(e,side);if(!comp)return '';let y0=1e9,y1=-1e9;comp.frames.forEach(f=>{y0=Math.min(y0,f.y);y1=Math.max(y1,f.y+f.h)});const c=(comp.wall?.h||H)-(y0+y1)/2,ok=c>=140&&c<=155;
+      return `<div class="card"><div class="row"><span class="dot" style="background:${ok?'#1F6F55':'#D29A2A'}"></span><b style="font-size:13px">Cuadros de Pared · ${esc(comp.name)}</b></div><div style="font-size:12px;color:var(--mut)">${comp.frames.length} marcos · centro a ${fmt(c)} cm del suelo ${ok?'(bien)':'(referencia 145–150 cm)'}</div></div>`})()}
     <button class="btn ink" id="openPared" style="height:48px;border-radius:14px;font-size:14px;font-weight:700">Abrir esta pared en Pared</button>
     <div class="hint" style="font-size:12px;line-height:1.45">Pared crea una composición nueva con el ancho, el alto y el color de esta pared${furn?', y '+esc(nml(furn.i))+' delante como silueta':''}.</div>`;
   $('openPared').onclick=()=>{const h={de:'espacio',v:1,espacio:e.id,lado:side,name:e.nombre+' · '+wallName(e,side).replace('Pared ',''),wall:{w:Math.round(L),h:Math.round(H),color:e.color||'#ebe6dc'},furn:furn?{w:Math.round(furn.a1-furn.a0),h:Math.round(furn.h),color:furn.i.color||'#7d7468',name:nm(furn.i)}:null,at:Date.now()};
     lsSet(K.toPared,JSON.stringify(h));location.href='../'};
 }
+
+/* ---------- propuestas: guardar, comparar, generar ---------- */
+const clone=o=>JSON.parse(JSON.stringify(o));
+const conItems=(e,items)=>Object.assign(Object.create(Object.getPrototypeOf(e)),e,{items});
+function miniPlan(e,items,hiIds){const pad=Math.max(e.L,e.W)*.04,wt=Math.max(5,Math.min(e.L,e.W)*.02),hi=new Set(hiIds||[]);
+  let h=`<svg viewBox="${-pad} ${-pad} ${e.L+pad*2} ${e.W+pad*2}" style="width:100%;height:100%;display:block"><rect x="${-wt}" y="${-wt}" width="${e.L+wt*2}" height="${e.W+wt*2}" fill="#24312C"/><rect width="${e.L}" height="${e.W}" fill="#fff"/>`;
+  outCells(e).forEach(o=>h+=`<rect x="${o.x0}" y="${o.y0}" width="${o.x1-o.x0}" height="${o.y1-o.y0}" fill="#E4E6E1"/>`);
+  e.aberturas.forEach(a=>{const b=openBox(e,a),hz=a.lado==='t'||a.lado==='b';h+=`<rect x="${hz?b.x0:(a.lado==='l'?-wt:e.L)}" y="${hz?(a.lado==='t'?-wt:e.W):b.y0}" width="${hz?a.ancho:wt}" height="${hz?wt:a.ancho}" fill="${a.tipo==='ventana'?'#CFE4EF':'#fff'}"/>`});
+  items.slice().sort((a,b)=>(CI(a).k==='rug'?0:1)-(CI(b).k==='rug'?0:1)).forEach(i=>{if(i.st==='quitar')return;const b=box(i),c=KC[CI(i).k],r=CI(i).k==='lamp'||CI(i).k==='plant'||CI(i).round;const f=i.color||c.bg,st=hi.has(i.id)?'#C2542C':c.bd,sw=hi.has(i.id)?wt*.6:wt*.25;
+    h+=r?`<ellipse cx="${(b.x0+b.x1)/2}" cy="${(b.y0+b.y1)/2}" rx="${(b.x1-b.x0)/2}" ry="${(b.y1-b.y0)/2}" fill="${f}" stroke="${st}" stroke-width="${sw}"/>`:`<rect x="${b.x0}" y="${b.y0}" width="${b.x1-b.x0}" height="${b.y1-b.y0}" rx="${wt*.4}" fill="${f}" stroke="${st}" stroke-width="${sw}" ${CI(i).k==='rug'?`stroke-dasharray="${wt} ${wt*.6}"`:''}/>`});
+  return h+'</svg>'}
+// diferencias entre dos distribuciones (por id de mueble)
+function cambios(a,b){const A=new Map(a.filter(i=>i.st!=='quitar').map(i=>[i.id,i])),B=new Map(b.filter(i=>i.st!=='quitar').map(i=>[i.id,i]));const r={add:[],del:[],mov:[]};
+  B.forEach((i,id)=>{const o=A.get(id);if(!o)r.add.push(i);else if(o.x!==i.x||o.y!==i.y||o.rot!==i.rot||o.w!==i.w||o.d!==i.d)r.mov.push(i)});A.forEach((i,id)=>{if(!B.has(id))r.del.push(i)});return r}
+const txtCambios=c=>[c.mov.length&&c.mov.length+' movido'+(c.mov.length>1?'s':''),c.add.length&&c.add.length+' añadido'+(c.add.length>1?'s':''),c.del.length&&c.del.length+' quitado'+(c.del.length>1?'s':'')].filter(Boolean).join(' · ')||'sin cambios';
+function guardarPropuesta(e,nombre,items){e.propuestas=e.propuestas||[];if(!e.propuestas.length&&nombre!=='Como está ahora')e.propuestas.push({id:uid(),nombre:'Como está ahora',items:clone(e.items),fecha:Date.now(),base:true});
+  const p={id:uid(),nombre,items:clone(items||e.items),fecha:Date.now()};e.propuestas.push(p);return p}
+function renderProp(e,rs,sc){const m=$('main'),P=e.propuestas||[],base=P.find(p=>p.base),cmp=S.cmp||[];
+  const card=(p,cur)=>{const its=cur?e.items:p.items,r=rules(conItems(e,its)),s=score(r),ch=base?cambios(base.items,its):null,on=cmp.includes(cur?'actual':p.id);
+    return `<div class="rcard" style="gap:10px;${on?'border-color:var(--acc);box-shadow:0 0 0 2px rgba(31,111,85,.18)':''}"><div class="between"><b style="font-size:15px">${esc(cur?'En el plano ahora':p.nombre)}</b><span style="font-weight:800;font-size:20px;color:${scoreColor(s)}">${s}</span></div>
+      <div style="height:170px;background:#F7F8F5;border-radius:12px">${miniPlan(e,its,ch&&!p?.base?[...ch.mov,...ch.add].map(i=>i.id):[])}</div>
+      <div class="hint" style="font-size:12px">${ch&&!p?.base?'Respecto a cómo está: '+txtCambios(ch):cur?'La distribución con la que estás trabajando':'Punto de partida'} · ${r.filter(x=>!x.off&&x.st==='bad').length} a revisar</div>
+      <div class="row" style="flex-wrap:wrap">${cur?'':`<button class="btn" data-use="${p.id}" style="height:36px">Usar en el plano</button>`}<button class="btn" data-cmp="${cur?'actual':p.id}" style="height:36px">${on?'Quitar de comparar':'Comparar'}</button><button class="btn" data-img="${cur?'actual':p.id}" style="height:36px">Imagen realista</button>${cur||p.base?'':`<button class="x" data-pdel="${p.id}" aria-label="Borrar">×</button>`}</div></div>`};
+  m.innerHTML=`<div class="between"><h1>Propuestas · ${esc(e.nombre)}</h1><div class="row"><button class="btn" id="pSave">Guardar la actual</button><button class="btn acc" id="pGen">Generar 3 propuestas</button></div></div>
+    <div class="scroll"><div class="rules">${card(null,true)}${P.slice().reverse().map(p=>card(p,false)).join('')}</div></div>`;
+  $('pSave').onclick=()=>{const n=prompt('Nombre de la propuesta','Propuesta '+((e.propuestas||[]).filter(p=>!p.base).length+1));if(n===null)return;guardarPropuesta(e,n.trim()||'Propuesta');save();render();toast('Propuesta guardada')};
+  $('pGen').onclick=()=>generar(e);
+  m.querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>{const p=P.find(x=>x.id===b.dataset.use);if(!P.some(x=>x.base))guardarPropuesta(e,'Como está ahora');e.items=clone(p.items);save();S.tab='plan';render();toast('«'+p.nombre+'» está ahora en el plano. Con ↶ vuelves atrás')});
+  m.querySelectorAll('[data-pdel]').forEach(b=>b.onclick=()=>{e.propuestas=P.filter(x=>x.id!==b.dataset.pdel);S.cmp=cmp.filter(x=>x!==b.dataset.pdel);save();render()});
+  m.querySelectorAll('[data-cmp]').forEach(b=>b.onclick=()=>{const id=b.dataset.cmp;S.cmp=cmp.includes(id)?cmp.filter(x=>x!==id):[...cmp,id].slice(-2);render()});
+  m.querySelectorAll('[data-img]').forEach(b=>b.onclick=()=>pedirImagen(e,b.dataset.img==='actual'?{nombre:'En el plano ahora',items:e.items}:P.find(x=>x.id===b.dataset.img)));
+  // panel: comparación
+  const pick=id=>id==='actual'?{nombre:'En el plano ahora',items:e.items}:P.find(x=>x.id===id);const sel=cmp.map(pick).filter(Boolean);
+  let a=`<div class="lab">Comparar</div>`;
+  if(sel.length<2)a+=`<div class="note">Marca dos con «Comparar» para ver qué reglas mejoran y cuáles empeoran.</div><div class="hint" style="font-size:12px;line-height:1.5">«Generar» mueve solo lo marcado como «Mover» y no toca lo que está en «Conservar»; lo marcado como «Quitar» no entra.</div>`;
+  else{const [A,B]=sel,ra=rules(conItems(e,A.items)),rb=rules(conItems(e,B.items)),ids=[...new Set([...ra,...rb].map(r=>r.id))],val={ok:2,warn:1,bad:0};
+    a+=`<div class="grid2"><div><b>${esc(A.nombre)}</b><div style="font-size:28px;font-weight:800;color:${scoreColor(score(ra))}">${score(ra)}</div></div><div><b>${esc(B.nombre)}</b><div style="font-size:28px;font-weight:800;color:${scoreColor(score(rb))}">${score(rb)}</div></div></div>
+      <div class="hint" style="font-size:12px">${esc(B.nombre)} respecto a ${esc(A.nombre)}: ${txtCambios(cambios(A.items,B.items))}</div><div class="list">${ids.map(id=>{const x=ra.find(r=>r.id===id),y=rb.find(r=>r.id===id),r=y||x,d=(y?val[y.st]:-1)-(x?val[x.st]:-1);
+        return `<div class="card" style="padding:10px"><div class="between"><b style="font-size:13px">${esc(r.title)}</b><span style="font-size:12px;font-weight:700;color:${d>0?'#1F6F55':d<0?'#C2542C':'#6A746E'}">${d>0?'mejora':d<0?'empeora':'igual'}</span></div><div class="hint" style="font-size:12px">${x?esc(x.val):'—'} → ${y?esc(y.val):'—'}</div></div>`}).join('')}</div>`}
+  $('aside').innerHTML=a}
+// generador: busca recolocaciones de lo marcado «Mover» que suban la puntuación
+function generar(e){const movibles=e.items.filter(i=>i.st==='mover'&&CI(i).k!=='fixed');if(!movibles.length){toast('Marca algún mueble como «Mover» para que pueda proponer cambios');return}
+  toast('Buscando distribuciones…');const base=e.items.filter(i=>i.st!=='quitar'),res=[];let seed=0;
+  const blocks=(arr,i)=>{if(['rug','curtain'].includes(CI(i).k))return false;const b=box(i);if(b.x0<0||b.y0<0||b.x1>e.L||b.y1>e.W)return true;if(outCells(e).some(o=>overlap(b,o)))return true;
+    if(arr.some(o=>o!==i&&!['rug','curtain'].includes(CI(o).k)&&overlap(b,box(o))))return true;
+    return e.aberturas.some(a=>a.tipo!=='ventana'&&overlap(b,a.tipo==='puerta'&&a.abre!=='fuera'?swingBox(e,a):(()=>{const ob=openBox(e,a),d=60;return a.lado==='t'?{...ob,y1:d}:a.lado==='b'?{...ob,y0:e.W-d}:a.lado==='l'?{...ob,x1:d}:{...ob,x0:e.L-d}})()))};
+  const fit=arr=>{const sc=score(rules(conItems(e,arr)));let bonus=0;arr.forEach(i=>{const k=CI(i).k;if(['store','tv','bed','desk','curtain'].includes(k)){const b=box(i),back=opp[frontSide(i)];if(wallDist(e,b,back)<=2)bonus+=.6}});return sc+bonus};
+  const step=()=>{seed++;let cur=clone(base),f=fit(cur);const ids=movibles.map(i=>i.id);
+    for(let it=0;it<2000;it++){const k=ids[Math.floor(Math.random()*ids.length)],i=cur.find(q=>q.id===k),old={x:i.x,y:i.y,rot:i.rot},r=Math.random();
+      if(r<.35){i.x=snap(i.x+(Math.random()-.5)*80);i.y=snap(i.y+(Math.random()-.5)*80)}
+      else if(r<.55){i.rot=[0,90,180,270][Math.floor(Math.random()*4)];}
+      else if(r<.8){const side=SIDES[Math.floor(Math.random()*4)];i.rot={t:180,b:0,l:90,r:270}[side];const x=eff(i);// contra una pared, mirando hacia dentro
+        if(side==='t'){i.y=0;i.x=snap(Math.random()*(e.L-x.w))}else if(side==='b'){i.y=e.W-x.d;i.x=snap(Math.random()*(e.L-x.w))}else if(side==='l'){i.x=0;i.y=snap(Math.random()*(e.W-x.d))}else{i.x=e.L-x.w;i.y=snap(Math.random()*(e.W-x.d))}}
+      else{const x=eff(i);i.x=snap(Math.random()*(e.L-x.w));i.y=snap(Math.random()*(e.W-x.d))}
+      if(blocks(cur,i)){Object.assign(i,old);continue}const nf=fit(cur);if(nf>=f||Math.random()<.02){f=nf}else Object.assign(i,old)}
+    res.push({items:cur,f});
+    if(seed<8)setTimeout(step,0);else fin()};
+  const fin=()=>{const cur0=score(rules(e));res.sort((a,b)=>b.f-a.f);const elegidas=[];
+    for(const r of res){if(elegidas.length>=3)break;if(elegidas.some(q=>txtCambios(cambios(q.items,r.items))==='sin cambios'))continue;elegidas.push(r)}
+    const items0=e.items;let n=(e.propuestas||[]).filter(p=>!p.base).length;
+    elegidas.forEach(r=>{const all=[...r.items,...items0.filter(i=>i.st==='quitar')];guardarPropuesta(e,'Generada '+(++n),all)});
+    save();render();const best=elegidas.length?score(rules(conItems(e,elegidas[0].items))):cur0;toast(best>cur0?`Propuestas listas: la mejor sube de ${cur0} a ${best}`:'Propuestas listas. Con lo marcado «Mover» no hay una mejora clara')};
+  setTimeout(step,30)}
+// petición de imagen realista para una herramienta de IA de imágenes
+function pedirImagen(e,p){const P=e.propuestas||[],base=P.find(x=>x.base),ch=base?cambios(base.items,p.items):null,side=s=>CNAME[compassOf(e,s)];
+  const pos=i=>{const c=ctr(i),h=c.x<e.L/3?side('l'):c.x>e.L*2/3?side('r'):'centro',v=c.y<e.W/3?side('t'):c.y>e.W*2/3?side('b'):'centro';const z=[v,h].filter(x=>x!=='centro');return z.length?'hacia el '+z.join('-'):'en el centro'};
+  const desc=i=>`${nm(i)} de ${i.w}×${i.d}×${i.h} cm${i.material?', '+i.material:''}${i.color?', color '+i.color+(i.color2?' y '+i.color2:''):''}${i.dibujo?', dibujo '+(DIBUJOS[i.dibujo]||i.dibujo).toLowerCase():''}`;
+  const txt=`Genera una imagen fotorrealista de esta habitación con la nueva distribución. Te adjunto una foto actual de la habitación y una captura del plano de la propuesta.
+
+Habitación: ${e.nombre} (${TIPOS[e.tipo]}), ${e.L} × ${e.W} cm, techo a ${e.H} cm, paredes color ${e.color||'claro'}. ${e.aberturas.map(a=>`${a.tipo} en la pared ${side(a.lado)}`).join('; ')}.
+Mantén la arquitectura, la luz, el suelo y los muebles que no cambian exactamente como en la foto. Respeta las medidas y proporciones reales.
+
+Muebles en la propuesta «${p.nombre}» (vista en planta; arriba del plano es el ${side('t')}):
+${p.items.filter(i=>i.st!=='quitar').map(i=>'- '+desc(i)+', '+pos(i)).join('\n')}
+${ch?`
+Cambios respecto a la foto:
+${ch.mov.map(i=>'- Mover '+nml(i)+' '+pos(i)).join('\n')}${ch.add.length?'\n'+ch.add.map(i=>'- Añadir '+desc(i)+', '+pos(i)).join('\n'):''}${ch.del.length?'\n'+ch.del.map(i=>'- Quitar '+nml(i)).join('\n'):''}`:''}
+
+Vista: desde la puerta, a la altura de los ojos (unos 160 cm), con un objetivo normal (sin gran angular exagerado). Sin personas ni texto.`;
+  navigator.clipboard.writeText(txt).then(()=>toast('Petición copiada: pégala en tu IA de imágenes con una foto actual y una captura del plano'),()=>{$('sheet').innerHTML=`<div><div class="between"><h1>Petición de imagen</h1><button class="btn" id="shX">Cerrar</button></div><textarea style="min-height:300px;user-select:text;-webkit-user-select:text;border:1px solid var(--line2);border-radius:12px;padding:10px;font:13px ui-monospace,Menlo,monospace">${esc(txt)}</textarea></div>`;$('sheet').classList.remove('hide');$('shX').onclick=closeSheet})}
 
 /* ---------- reglas ---------- */
 function renderRules(e,rs,sc){
@@ -790,6 +944,7 @@ function renderCasa(){
       <div class="panel"><h2>Perfil de la casa</h2>
         <div class="hint" style="line-height:1.5">Ubicación, referencia de Catastro, orientación, horas de sol y temperatura por estación llegarán del perfil «Casa» compartido con la app de arquitectura. Esta casa ya tiene su hueco preparado; de momento la orientación se marca en cada espacio («Arriba del plano mira al…»).</div>
         <div class="grid2" style="font-size:13px"><div><div class="lab">Ubicación</div>${c.perfil.ubicacion?esc(c.perfil.ubicacion):'<span class="hint">sin datos</span>'}</div><div><div class="lab">Sol y clima</div>${c.perfil.sol?'importados':'<span class="hint">sin datos</span>'}</div></div></div>
+      <div class="panel"><h2>Armonía entre espacios</h2>${(()=>{const r=casaRules(c);return r.length?r.map(x=>`<div class="card"><div class="row"><span class="dot" style="background:${ST[x.st].dot}"></span><b style="font-size:13px">${esc(x.a.nombre)} ↔ ${esc(x.b.nombre)}</b></div><div style="font-size:12px;line-height:1.45;color:var(--mut)">${esc(x.msg)}</div></div>`).join(''):'<div class="hint">Marca qué espacios se ven entre sí (abajo a la izquierda) y pon color o material a sus muebles para revisar la coherencia.</div>'})()}</div>
       <div class="panel"><h2>Plano de la casa</h2>
         ${c.plano?`<div class="hint">${esc(c.plano.nombre)} · ${fmt(c.plano.w/100,1)} × ${fmt(c.plano.h/100,1)} m</div><div class="grid2"><button class="tog ${c.plano.ver?'on':''}" id="pVer" style="height:44px">${c.plano.ver?'Visible bajo el plano':'Oculto'}</button><button class="btn red" id="pDel">Quitar plano</button></div>`:'<div class="hint" style="line-height:1.5">Importa el plano DXF de tu app de escaneo (por ejemplo, Polycam): crea las habitaciones con sus medidas, puertas y ventanas, y deja el dibujo debajo para colocar los muebles.</div>'}
         <button class="btn" id="pImp">${c.plano?'Importar otro plano…':'Importar plano (DXF)…'}</button></div>
@@ -814,7 +969,7 @@ function renderCasa(){
   $('cDel')&&($('cDel').onclick=()=>{if(!confirm('¿Borrar la casa «'+c.nombre+'»? No se puede deshacer.'))return;try{localStorage.removeItem(K.casa(c.id))}catch(x){}S.casas=S.casas.filter(x=>x.id!==c.id);S.casa=loadCasa(S.casas[0].id)||casaEjemplo();S.ei=0;save();render()});
   $('aside').innerHTML=`<div class="lab">Resumen</div><div class="big">${esc(c.nombre)}</div><div class="hint">${c.espacios.length} espacios · ${c.conexiones.filter(k=>k.seVen).length} conexiones que se ven</div>
     <div class="list">${c.espacios.map(e=>{const a=ambiente(e);return `<div class="card"><b style="font-size:13px">${esc(e.nombre)}</b><div style="font-size:12px;color:var(--mut);line-height:1.45">${TIPOS[e.tipo]} · humedad ${a.humedad}${a.calor.length?' · calefacción':''}${a.fuego.length?' · fuego':''}${a.ventanas.length?' · luz del '+[...new Set(a.ventanas.map(v=>CNAME[v.orient]))].join(' y '):''}</div></div>`}).join('')}</div>
-    <div class="note">Fase 1: planta manual y reglas. Las fotos con IA, el estilo entre espacios, las plantas y los datos de sol llegan en las siguientes fases.</div>`;
+    <div class="note">La luz de las plantas se estima por la ventana más cercana y su orientación. Las horas de sol reales y la temperatura llegarán con el perfil de la app de arquitectura.</div>`;
 }
 async function exportCasa(){save();const c=S.casa,tex={};for(const e of c.espacios)for(const i of e.items)if(i.tex&&!tex[i.tex]){try{const b=await texGet(i.tex);if(b)tex[i.tex]=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)})}catch(x){}}
   const blob=new Blob([JSON.stringify({app:'espacio',v:1,casa:c,texturas:tex},null,1)],{type:'application/json'}),fn=(c.nombre.replace(/[\\/:*?"<>|]/g,'').trim()||'casa')+'.espacio.json';

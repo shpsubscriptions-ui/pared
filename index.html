@@ -1612,6 +1612,7 @@ function fromEspacio(){let h=null;try{h=JSON.parse(localStorage.getItem('esp.aPa
   const d=newComp(String(h.name||'Pared de Espacio').slice(0,60)),w=d.wall;w.w=clamp(Math.round(+h.wall.w)||w.w,50,2000);w.h=clamp(Math.round(+h.wall.h)||w.h,150,600);
   if(/^#[0-9a-f]{6}$/i.test(h.wall.color||''))w.color=h.wall.color;
   if(h.furn){w.scene='sofa';w.furnW=clamp(Math.round(+h.furn.w)||w.furnW,10,w.w);w.furnH=clamp(Math.round(+h.furn.h)||w.furnH,5,w.h);if(/^#[0-9a-f]{6}$/i.test(h.furn.color||''))w.furnColor=h.furn.color}else{w.scene='none';w.furnW=0}
+  if(h.espacio)d.esp={espacio:String(h.espacio),lado:String(h.lado||'')};
   S.comps.push(d);S.ci=S.comps.length-1;resetComp();save();setTab('comp');
   setTimeout(()=>toast(`Pared «${d.name}» traída de Espacio: ${w.w} × ${w.h} cm`),400)}
 (async()=>{await mergeBeta();loadProjects();loadInv();setTab((()=>{try{return localStorage.getItem('wp.tab')}catch(e){}})()||'comp');libMsg('');await initTex();syncPanel();updHarm();render();renderLib();
