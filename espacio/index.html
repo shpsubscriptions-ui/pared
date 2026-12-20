@@ -210,7 +210,9 @@ const ST={ok:{chip:'Bien',bg:'#E2F1E9',fg:'#1A5E47',dot:'#1F6F55'},warn:{chip:'M
 const SIDES=['t','r','b','l'];
 const COMPASS=['N','E','S','O'],CNAME={N:'norte',E:'este',S:'sur',O:'oeste'};
 // nombre de brújula de cada lado del plano según hacia dónde mira la parte de arriba
-const compassOf=(e,side)=>COMPASS[(COMPASS.indexOf(e.arriba||'N')+SIDES.indexOf(side))%4];
+// orientación de la parte de arriba del plano en grados (0 = norte, 90 = este); e.az si se orientó con una fachada del Catastro
+const arribaAz=e=>isFinite(e.az)?+e.az:COMPASS.indexOf(e.arriba||'N')*90;
+const compassOf=(e,side)=>COMPASS[Math.round(((arribaAz(e)+SIDES.indexOf(side)*90)%360)/90)%4];
 const wallName=(e,side)=>'Pared '+CNAME[compassOf(e,side)];
 
 /* ---------- modelo de datos ----------
@@ -523,7 +525,13 @@ function calcHorizonte(c){const en=c.perfil.entorno;HV.clear();if(!en){c.perfil.
 function fachadaDe(c,azMira){const P=pisoXY(c),en=c.perfil.entorno,dx=Math.sin(rad(azMira)),dy=Math.cos(rad(azMira));const b=en&&en.edificios.find(q=>enPol(q.p,P.x,P.y));if(!b)return {x:P.x,y:P.y};
   let t=0;while(t<80&&enPol(b.p,P.x+dx*t,P.y+dy*t))t+=.5;return {x:P.x+dx*(t+.3),y:P.y+dy*(t+.3)}}
 const HV=new Map();
-function horizonteVentana(e,a){const c=S.casa;if(!c?.perfil?.entorno)return null;const azMira=(COMPASS.indexOf(e.arriba||'N')*90+{t:0,r:90,b:180,l:270}[a.lado])%360,k=azMira+'|'+(c.perfil.entorno.at)+'|'+JSON.stringify(pisoXY(c))+'|'+(c.perfil.planta||0);
+// fachadas del edificio propio: dirección a la que mira cada lado de su huella (normal hacia fuera), agrupadas de 10 en 10 grados
+function fachadas(c){const en=c?.perfil?.entorno;if(!en)return [];const P=pisoXY(c),b=en.edificios.find(q=>enPol(q.p,P.x,P.y));if(!b)return [];
+  let A=0;for(let i=0;i<b.p.length;i++){const p1=b.p[i],p2=b.p[(i+1)%b.p.length];A+=p1[0]*p2[1]-p2[0]*p1[1]}const sg=A>0?1:-1,out=[];
+  for(let i=0;i<b.p.length;i++){const p1=b.p[i],p2=b.p[(i+1)%b.p.length],dx=p2[0]-p1[0],dy=p2[1]-p1[1],L=Math.hypot(dx,dy);if(L<2.5)continue;
+    const az=Math.round(((deg(Math.atan2(dy*sg,-dx*sg))+360)%360)/5)*5%360,f=out.find(o=>Math.min(Math.abs(o.az-az),360-Math.abs(o.az-az))<10);if(f){f.len+=L}else out.push({az,len:L,mx:(p1[0]+p2[0])/2,my:(p1[1]+p2[1])/2})}
+  return out.filter(o=>o.len>=3).sort((a,b)=>a.az-b.az)}
+function horizonteVentana(e,a){const c=S.casa;if(!c?.perfil?.entorno)return null;const azMira=(arribaAz(e)+{t:0,r:90,b:180,l:270}[a.lado])%360,k=azMira+'|'+(c.perfil.entorno.at)+'|'+JSON.stringify(pisoXY(c))+'|'+(c.perfil.planta||0);
   if(!HV.has(k)){const F=fachadaDe(c,azMira);HV.set(k,horizonteDesde(c.perfil.entorno,F.x,F.y,alturaVentana(c),false))}return HV.get(k)}
 const horizonEn=(az,e,a)=>{const az5=Math.round(((az%360)+360)%360/5)%72;if(e&&a){const hv=horizonteVentana(e,a);if(hv)return hv[az5]}const h=S.casa?.perfil?.horizonte;return h?h.bins[az5]:0};
 // dibujo del edificio y sus vecinos (solo huellas, sin foto) para tocar dónde está el piso
@@ -532,6 +540,7 @@ function edificiosSvg(c){const en=c.perfil.entorno,P=pisoXY(c),R2=45;let s=`<svg
   en.edificios.forEach(b=>{if(!b.p.some(([x,y])=>Math.abs(x)<R2*1.5&&Math.abs(y)<R2*1.5))return;const g=Math.min(1,b.h/30);
     s+=`<polygon points="${b.p.map(([x,y])=>x+','+(-y)).join(' ')}" fill="${b===propio?'#CFE3D6':`rgba(60,70,65,${.12+g*.4})`}" stroke="${b===propio?'#1F6F55':'#6A746E'}" stroke-width="${b===propio?.5:.25}"/>`;
     const cx=b.p.reduce((a,q)=>a+q[0],0)/b.p.length,cy=b.p.reduce((a,q)=>a+q[1],0)/b.p.length;if(Math.abs(cx)<R2&&Math.abs(cy)<R2)s+=`<text x="${cx}" y="${-cy}" font-size="2.6" text-anchor="middle" dominant-baseline="central" fill="#26302B" pointer-events="none">${Math.round(b.h/ALT_PLANTA)}</text>`});
+  fachadas(c).forEach(f=>{const dx=Math.sin(rad(f.az))*4,dy=Math.cos(rad(f.az))*4;s+=`<text x="${f.mx+dx}" y="${-(f.my+dy)}" font-size="2.6" font-weight="700" fill="#1F6F55" text-anchor="middle" dominant-baseline="central" pointer-events="none">${f.az}°</text>`});
   s+=`<circle cx="${P.x}" cy="${-P.y}" r="1.6" fill="#C2542C" stroke="#fff" stroke-width=".5"/><text x="${-R2+2}" y="${-R2+5}" font-size="3.5" font-weight="700" fill="#24312C">N ↑</text>`;
   return s+'</svg>'}
 const RUMBO=a=>['norte','noreste','este','sureste','sur','suroeste','oeste','noroeste'][Math.round(a/45)%8];
@@ -562,10 +571,12 @@ const coordsCasa=()=>{const c=S.casa?.perfil?.coords;return c&&isFinite(c.lat)&&
 function relojDe(t,lon,mes){const off=-new Date(new Date().getFullYear(),mes,21,12).getTimezoneOffset()/60;let h=t-lon/15+off;h=(h%24+24)%24;const hh=Math.floor(h),mm=Math.round((h-hh)*60/15)*15;return String(hh+(mm===60?1:0)).padStart(2,'0')+':'+String(mm%60).padStart(2,'0')}
 const NIN={t:{x:0,y:1},b:{x:0,y:-1},l:{x:1,y:0},r:{x:-1,y:0}};
 // dirección horizontal del rayo de sol en el plano (unidad) para un acimut dado
-function rayo(e,az){const th=rad(az+180-COMPASS.indexOf(e.arriba||'N')*90);return {x:Math.sin(th),y:-Math.cos(th)}}
+function rayo(e,az){const th=rad(az+180-arribaAz(e));return {x:Math.sin(th),y:-Math.cos(th)}}
 function entraSol(e,a,sp){if(sp.alt<=Math.max(1,+a.obst||0,horizonEn(sp.az,e,a)))return false;const r=rayo(e,sp.az),n=NIN[a.lado];return r.x*n.x+r.y*n.y>.05}
 // horas de sol directo de una ventana en una estación, con la franja en hora de reloj
-function horasSol(e,a,est){const c=coordsCasa();if(!c)return null;const E2=ESTACIONES[est];let n=0,t0=null,t1=null;
+const HS=new Map();
+function horasSol(e,a,est){const c=coordsCasa();if(!c)return null;const pf=S.casa.perfil,key=[arribaAz(e),a.lado,a.pos,a.ancho,a.obst||0,est,c.lat,c.lon,pf.planta||0,JSON.stringify(pf.piso||0),pf.entorno?.at||0].join('|');if(HS.has(key))return HS.get(key);if(HS.size>500)HS.clear();const r0=horasSol0(e,a,est,c);HS.set(key,r0);return r0}
+function horasSol0(e,a,est,c){const E2=ESTACIONES[est];let n=0,t0=null,t1=null;
   for(let t=0;t<24;t+=.25){if(entraSol(e,a,solPos(c.lat,E2.dia,t))){n+=.25;if(t0===null)t0=t;t1=t+.25}}
   return {h:n,txt:n?`${fmt(n,1)} h · ${relojDe(t0,c.lon,E2.mes)}–${relojDe(t1,c.lon,E2.mes)}`:'sin sol directo'}}
 // mancha de sol en el suelo: la ventana proyectada por el rayo (polígono en cm del plano)
@@ -664,13 +675,15 @@ async function importScan(file){if(!file)return;const e=E();toast('Abriendo el e
 let svgEl=null;
 function renderPlan(e,rs,sc){
   const m=$('main');
-  m.innerHTML=`<div class="between" style="min-height:36px"><div class="hint">Arrastra para mover · toca para seleccionar · el círculo de la esquina cambia el tamaño</div>
+  const u=solUI(),cs=coordsCasa();
+  m.innerHTML=`<div class="between" style="min-height:36px;gap:10px;flex-wrap:wrap"><div class="row" style="gap:8px;flex-wrap:wrap"><div class="seg" style="grid-template-columns:repeat(3,auto)">${[[false,'Sin luz'],['sol','☀︎ Sol'],['mapa','Mapa de luz']].map(([k,t])=>`<button data-lv="${k}" class="${u.ver===k||(!u.ver&&!k)?'on':''}" style="padding:0 12px">${t}</button>`).join('')}</div>
+      ${u.ver==='sol'?(cs?`<select id="lvEst" style="height:36px;border:1px solid var(--line2);border-radius:10px;padding:0 8px;background:#fff">${Object.keys(ESTACIONES).map(k=>`<option value="${k}"${k===u.est?' selected':''}>${ESTACIONES[k].n.split(' (')[0]}</option>`).join('')}</select><input type="range" id="lvT" min="5" max="20" step=".25" value="${u.t}" style="width:180px"><b id="lvH" style="font-size:13px">${relojDe(u.t,cs.lon,ESTACIONES[u.est].mes)}</b>`:'<span class="hint">Pon la ubicación en Casa para ver el sol.</span>'):u.ver==='mapa'?`<span class="row hint" style="gap:6px"><span class="sw" style="background:#8FA9C4"></span>poca <span class="sw" style="background:#F2D27A"></span>media <span class="sw" style="background:#F09A3E"></span>mucha luz${cs?' (primavera)':' (sin ubicación: solo orientación)'}</span>`:'<span class="hint">Arrastra para mover · toca para seleccionar</span>'}</div>
     <div class="row hint"><span class="sw" style="background:#C2542C;border-color:#C2542C;border-radius:50%"></span>con aviso</div></div>
     <div class="stage" id="stage"></div>
     <div class="bar"><button class="chipbtn" id="addBtn" style="background:var(--acc);color:#fff;border:0">＋ Añadir</button><button class="chipbtn" id="photoBtn" style="border-color:var(--acc);color:var(--acc)">📷 Desde fotos</button>
       ${['sofa','sillon','mesa','lampara','alfombra','planta','radiador'].map(t=>{const c=KC[CAT[t].k];return `<button class="chipbtn" data-add="${t}"><span class="sw" style="background:${c.bg};border-color:${c.bd}"></span>${CAT[t].n}</button>`}).join('')}
       <button class="chipbtn" data-addo="puerta">Puerta</button><button class="chipbtn" data-addo="ventana">Ventana</button></div>`;
-  $('addBtn').onclick=openCatalog;$('photoBtn').onclick=openFotos;
+  bindSol();$('addBtn').onclick=openCatalog;$('photoBtn').onclick=openFotos;
   m.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>addItem(b.dataset.add));
   m.querySelectorAll('[data-addo]').forEach(b=>b.onclick=()=>addOpening(b.dataset.addo));
   drawPlan(e,rs);
@@ -693,10 +706,12 @@ function drawPlan(e,rs){
   <text x="${e.L+wt+fs*1.1}" y="${e.W/2}" font-size="${fs*.85}" font-weight="600" fill="#9AA59F" text-anchor="middle" transform="rotate(90 ${e.L+wt+fs*1.1} ${e.W/2})">${CNAME[compassOf(e,'r')]}</text>
   <text x="${e.L/2}" y="${e.W+wt+fs*1.6}" font-size="${fs*.85}" font-weight="600" fill="#9AA59F" text-anchor="middle">${CNAME[compassOf(e,'b')]}</text>`;
   // brújula
-  const nx=e.L+pad*.55,ny=-pad*.55,na=((4-COMPASS.indexOf(e.arriba||'N'))%4)*90;
+  const nx=e.L+pad*.55,ny=-pad*.55,na=(360-arribaAz(e))%360;
   h+=`<g transform="translate(${nx} ${ny}) rotate(${na})"><circle r="${fs*1.3}" fill="#fff" stroke="#DDE1DB" stroke-width="${fs*.08}"/><path d="M0 ${-fs*1.05}L${fs*.42} ${fs*.3}L0 ${fs*.05}L${-fs*.42} ${fs*.3}Z" fill="#1F6F55"/><text y="${-fs*1.55}" font-size="${fs*.8}" font-weight="800" fill="#1F6F55" text-anchor="middle">N</text></g>`;
   // aberturas
-  {const u=solUI();if(u.ver&&coordsCasa()){h+=`<clipPath id="rclip"><rect x="0" y="0" width="${e.L}" height="${e.W}"/></clipPath><g clip-path="url(#rclip)" pointer-events="none">`;
+  {const u=solUI();if(u.ver==='mapa'){const g=25,col={baja:'#8FA9C4',media:'#F2D27A',alta:'#F09A3E'};h+=`<g pointer-events="none" opacity=".42">`;
+      const OC=outCells(e);for(let x=0;x<e.L;x+=g)for(let y=0;y<e.W;y+=g){const w=Math.min(g,e.L-x),d=Math.min(g,e.W-y);if(OC.some(o=>inside({x:x+w/2,y:y+d/2},o)))continue;const L=luzEn(e,{x:x+w/2,y:y+d/2});h+=`<rect x="${x}" y="${y}" width="${w}" height="${d}" fill="${col[L.nivel]}"/>`}h+='</g>'}
+    if(u.ver==='sol'&&coordsCasa()){h+=`<clipPath id="rclip"><rect x="0" y="0" width="${e.L}" height="${e.W}"/></clipPath><g clip-path="url(#rclip)" pointer-events="none">`;
     e.aberturas.filter(a=>a.tipo==='ventana').forEach(a=>{const P=manchaSol(e,a,u.est,u.t);if(P)h+=`<polygon points="${P.map(q=>q.x+','+q.y).join(' ')}" fill="#F6C945" fill-opacity=".38" stroke="#E0A800" stroke-width="1"/>`});h+='</g>'}}
   let oh='';e.aberturas.forEach(a=>{const b=openBox(e,a),sel=S.sel===a.id,horiz=a.lado==='t'||a.lado==='b',x=horiz?b.x0:(a.lado==='l'?-wt:e.L),y=horiz?(a.lado==='t'?-wt:e.W):b.y0,w=horiz?a.ancho:wt,hh=horiz?wt:a.ancho;
     const col=a.tipo==='ventana'?'#CFE4EF':'#fff';
@@ -822,7 +837,10 @@ function renderPlanAside(e,rs,sc){
   else{
     h+=`<div style="display:flex;flex-direction:column;gap:4px"><div class="lab">Espacio</div><input id="eName" value="${esc(e.nombre)}" class="big" style="border:0;padding:0;background:transparent;width:100%"></div>
       <div class="grid2"><label class="field">Uso<select id="eTipo">${Object.entries(TIPOS).map(([k,v])=>`<option value="${k}"${k===e.tipo?' selected':''}>${v}</option>`).join('')}</select></label>
-      <label class="field">Arriba del plano mira al<select id="eArr">${COMPASS.map(c=>`<option value="${c}"${c===e.arriba?' selected':''}>${CNAME[c][0].toUpperCase()+CNAME[c].slice(1)}</option>`).join('')}</select></label></div>
+      <label class="field">Arriba del plano mira al<select id="eArr">${(()=>{const fs=fachadas(S.casa),hasAz=isFinite(e.az);let o=COMPASS.map(c=>`<option value="${c}"${!hasAz&&c===e.arriba?' selected':''}>${CNAME[c][0].toUpperCase()+CNAME[c].slice(1)}</option>`).join('');
+        if(fs.length)o+=`<optgroup label="Fachadas de tu edificio (Catastro)">${fs.map(f=>`<option value="f${f.az}"${hasAz&&+e.az===f.az?' selected':''}>Fachada ${f.az}° (${RUMBO(f.az)})</option>`).join('')}</optgroup>`;
+        if(hasAz&&!fs.some(f=>f.az===+e.az))o+=`<option value="f${e.az}" selected>${e.az}° (${RUMBO(e.az)})</option>`;return o})()}</select></label></div>
+      ${fachadas(S.casa).length?'<div class="hint" style="font-size:11px;margin-top:-4px">Elige la fachada hacia la que mira la pared de arriba del plano. En Casa ves cada fachada con sus grados.</div>':''}
       <div class="list">${stepper('L','Largo',e.L,100,3000)}${stepper('W','Ancho',e.W,100,3000)}${stepper('H','Alto',e.H,180,600)}</div>
       <label class="field">Color de las paredes<input type="color" id="eColor" value="${e.color||'#EBE6DC'}"></label>
       <div class="list"><div class="between"><span style="font-size:13px;font-weight:600;color:var(--ink2)">Forma</span><select id="eForma" style="height:38px;border:1px solid var(--line2);border-radius:10px;padding:0 8px;background:#fff">${[['rect','Rectangular'],['tl','En L (falta arriba izq.)'],['tr','En L (falta arriba der.)'],['bl','En L (falta abajo izq.)'],['br','En L (falta abajo der.)'],...(e.contorno&&!e.recorte?[['dxf','Forma del plano importado']]:[])].map(([k,v])=>`<option value="${k}"${k===(e.recorte?e.recorte.esquina:e.contorno?'dxf':'rect')?' selected':''}>${v}</option>`).join('')}</select></div>
@@ -839,12 +857,15 @@ function renderPlanAside(e,rs,sc){
 function solPanel(e){const u=solUI(),c=coordsCasa(),vs=e.aberturas.filter(a=>a.tipo==='ventana');
   if(!c)return `<div class="list"><h2>☀︎ Sol</h2><div class="hint" style="font-size:12px;line-height:1.45">Pon la ubicación de la casa en la pestaña Casa y verás las horas de sol de cada ventana y dónde pisa el sol en el suelo.</div></div>`;
   const c2=ESTACIONES[u.est];
-  return `<div class="list"><div class="between"><h2>☀︎ Sol</h2><button class="tog ${u.ver?'on':''}" id="solVer">${u.ver?'En el plano':'Oculto'}</button></div>
+  return `<div class="list"><div class="between"><h2>☀︎ Sol</h2><button class="tog ${u.ver==='sol'?'on':''}" id="solVer">${u.ver==='sol'?'En el plano':'Oculto'}</button></div>
     <div class="seg" style="grid-template-columns:repeat(3,1fr)">${Object.keys(ESTACIONES).map(k=>`<button data-est="${k}" class="${u.est===k?'on':''}">${k==='primavera'?'Prim./otoño':k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>
     <label class="field">Hora: ${relojDe(u.t,c.lon,c2.mes)} <input type="range" id="solT" min="5" max="20" step=".25" value="${u.t}" style="width:100%"></label>
     ${vs.length?vs.map(a=>`<div class="between" style="font-size:12px"><span>Ventana ${CNAME[compassOf(e,a.lado)]}</span><b>${horasSol(e,a,u.est).txt}</b></div>`).join(''):'<div class="hint">Este espacio no tiene ventanas.</div>'}</div>`}
-function bindSol(){const u=solUI();$('solVer')&&($('solVer').onclick=()=>{u.ver=!u.ver;render()});document.querySelectorAll('[data-est]').forEach(b=>b.onclick=()=>{u.est=b.dataset.est;u.ver=true;render()});
-  $('solT')&&($('solT').oninput=ev=>{u.t=+ev.target.value;u.ver=true;const e=E(),rs=rules(e);drawPlan(e,rs);const l=ev.target.parentElement.firstChild;const c=coordsCasa();if(c)l.textContent='Hora: '+relojDe(u.t,c.lon,ESTACIONES[u.est].mes)+' '})}
+function bindSol(){const u=solUI();$('solVer')&&($('solVer').onclick=()=>{u.ver=u.ver==='sol'?false:'sol';render()});document.querySelectorAll('[data-est]').forEach(b=>b.onclick=()=>{u.est=b.dataset.est;u.ver='sol';render()});
+  document.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{u.ver=b.dataset.lv==='false'?false:b.dataset.lv;render()});
+  $('lvEst')&&($('lvEst').onchange=ev=>{u.est=ev.target.value;render()});
+  $('lvT')&&($('lvT').oninput=ev=>{u.t=+ev.target.value;const e=E();drawPlan(e,rules(e));const c=coordsCasa();if(c)$('lvH').textContent=relojDe(u.t,c.lon,ESTACIONES[u.est].mes)});
+  $('solT')&&($('solT').oninput=ev=>{u.t=+ev.target.value;u.ver='sol';const e=E(),rs=rules(e);drawPlan(e,rs);const l=ev.target.parentElement.firstChild;const c=coordsCasa();if(c)l.textContent='Hora: '+relojDe(u.t,c.lon,ESTACIONES[u.est].mes)+' '})}
 function scanPanel(e){const sc=e.escaneo;
   if(!sc)return `<div class="list"><h2>Escaneo 3D</h2><div class="hint" style="font-size:12px;line-height:1.45">Abre un escaneo LiDAR (GLB, glTF o el .zip de Polycam) para ver la habitación real debajo del plano y en la vista 3D.</div><button class="btn" id="sOpen">Abrir escaneo…</button></div><div class="sep"></div>`;
   return `<div class="list"><div class="between"><h2>Escaneo 3D</h2><button class="tog ${sc.ver?'on':''}" id="sVer">${sc.ver?'Visible':'Oculto'}</button></div>
@@ -890,7 +911,7 @@ function bindAside(e){
     $('oHinge')&&($('oHinge').onclick=()=>{op.bisagra=op.bisagra==='b'?'a':'b';commit()});
     $('oDel').onclick=()=>{e.aberturas=e.aberturas.filter(q=>q!==op);S.sel=null;commit()}}
   else{bindScan(e);bindSol();$('eForma').onchange=ev=>{const v=ev.target.value;if(v==='rect'){delete e.contorno;delete e.recorte}else if(v!=='dxf'){e.recorte={esquina:v,w:e.recorte?.w||Math.round(e.L/3/5)*5,h:e.recorte?.h||Math.round(e.W/3/5)*5};e.contorno=contornoL(e)}commit()};$('eName').onchange=ev=>{e.nombre=ev.target.value.trim()||'Espacio';commit()};$('eTipo').onchange=ev=>{e.tipo=ev.target.value;commit()};
-    $('eArr').onchange=ev=>{e.arriba=ev.target.value;commit()};$('eColor').onchange=ev=>{e.color=ev.target.value;commit()}}
+    $('eArr').onchange=ev=>{const v=ev.target.value;if(v[0]==='f'){e.az=+v.slice(1);e.arriba=COMPASS[Math.round(e.az/90)%4]}else{delete e.az;e.arriba=v}commit()};$('eColor').onchange=ev=>{e.color=ev.target.value;commit()}}
 }
 function bindScan(e){const sc=e.escaneo,commit=()=>{save();render()};
   $('sOpen')&&($('sOpen').onclick=()=>$('scanIn').click());if(!sc)return;
