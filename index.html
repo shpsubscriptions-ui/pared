@@ -1606,6 +1606,14 @@ async function mergeBeta(){try{if(localStorage.getItem('wp.v2'))return;localStor
   S.merged={p}}catch(e){}}
 
 /* ---------- arranque ---------- */
+/* ---------- desde Espacio: abrir una pared con sus medidas ---------- */
+function fromEspacio(){let h=null;try{h=JSON.parse(localStorage.getItem('esp.aPared')||'null');localStorage.removeItem('esp.aPared')}catch(e){}
+  if(!h||!h.wall||Date.now()-(h.at||0)>600000)return;
+  const d=newComp(String(h.name||'Pared de Espacio').slice(0,60)),w=d.wall;w.w=clamp(Math.round(+h.wall.w)||w.w,50,2000);w.h=clamp(Math.round(+h.wall.h)||w.h,150,600);
+  if(/^#[0-9a-f]{6}$/i.test(h.wall.color||''))w.color=h.wall.color;
+  if(h.furn){w.scene='sofa';w.furnW=clamp(Math.round(+h.furn.w)||w.furnW,10,w.w);w.furnH=clamp(Math.round(+h.furn.h)||w.furnH,5,w.h);if(/^#[0-9a-f]{6}$/i.test(h.furn.color||''))w.furnColor=h.furn.color}else{w.scene='none';w.furnW=0}
+  S.comps.push(d);S.ci=S.comps.length-1;resetComp();save();setTab('comp');
+  setTimeout(()=>toast(`Pared «${d.name}» traída de Espacio: ${w.w} × ${w.h} cm`),400)}
 (async()=>{await mergeBeta();loadProjects();loadInv();setTab((()=>{try{return localStorage.getItem('wp.tab')}catch(e){}})()||'comp');libMsg('');await initTex();syncPanel();updHarm();render();renderLib();
   try{navigator.storage?.persist?.().catch(()=>{})}catch(e){}
   let list=[];try{list=await store('readonly',s=>s.getAll())||[]}catch(e){S.noDb=1}
@@ -1615,6 +1623,7 @@ async function mergeBeta(){try{if(localStorage.getItem('wp.v2'))return;localStor
   let first=false;try{first=!localStorage.getItem('wp.seen');localStorage.setItem('wp.seen','1')}catch(e){}
   if(first&&!S.photos.length){libMsg('Creando fotos de ejemplo…');await samples();libMsg('Fotos de ejemplo generadas. Quítalas cuando añadas las tuyas.');
     if(!C().frames.length){applyTemplate('salon',5,[40,50],6);save()}}
+  fromEspacio();
   updHarm();render();syncPanel();renderLib();ensureFx();
   if(S.merged)toast(`He traído lo que hiciste en la beta${S.merged.p?` (${S.merged.p} ${S.merged.p===1?'proyecto':'proyectos'})`:''}. Lo que tenías antes queda como copia de seguridad.`)})();
 }
