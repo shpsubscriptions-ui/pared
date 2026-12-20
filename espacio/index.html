@@ -332,11 +332,12 @@ function ambiente(e){const it=e.items.filter(i=>i.st!=='quitar');
 
 /* ---------- reglas ---------- */
 // zonas del rectángulo que quedan fuera de la forma real del espacio (se tratan como pared)
-function outCells(e){const c=e.contorno;if(!c||c.length<3)return [];const k=JSON.stringify(c)+e.L+'x'+e.W;if(e._oc&&e._oc.k===k)return e._oc.v;
+const polysDe=e=>e.contornos&&e.contornos.length?e.contornos:(e.contorno&&e.contorno.length>=3?[e.contorno]:null);
+function outCells(e){const PS=polysDe(e);if(!PS)return [];const c=PS.flat(),k=JSON.stringify(PS)+e.L+'x'+e.W;if(e._oc&&e._oc.k===k)return e._oc.v;
   const xs=[...new Set([0,e.L,...c.map(p=>clamp(p[0],0,e.L))])].sort((a,b)=>a-b),ys=[...new Set([0,e.W,...c.map(p=>clamp(p[1],0,e.W))])].sort((a,b)=>a-b),v=[];
-  for(let i=0;i+1<xs.length;i++)for(let j=0;j+1<ys.length;j++){if(xs[i+1]-xs[i]<1||ys[j+1]-ys[j]<1)continue;if(!inPoly([(xs[i]+xs[i+1])/2,(ys[j]+ys[j+1])/2],c))v.push({x0:xs[i],x1:xs[i+1],y0:ys[j],y1:ys[j+1]})}
+  for(let i=0;i+1<xs.length;i++)for(let j=0;j+1<ys.length;j++){if(xs[i+1]-xs[i]<1||ys[j+1]-ys[j]<1)continue;const q=[(xs[i]+xs[i+1])/2,(ys[j]+ys[j+1])/2];if(!PS.some(P=>inPoly(q,P)))v.push({x0:xs[i],x1:xs[i+1],y0:ys[j],y1:ys[j+1]})}
   Object.defineProperty(e,'_oc',{value:{k,v},enumerable:false,configurable:true,writable:true});return v}
-function floorArea(e){const c=e.contorno;if(!c||c.length<3)return e.L*e.W;let a=0;for(let i=0,j=c.length-1;i<c.length;j=i++)a+=(c[j][0]+c[i][0])*(c[j][1]-c[i][1]);return Math.abs(a/2)}
+function floorArea(e){const PS=polysDe(e);if(!PS)return e.L*e.W;return PS.reduce((t,c)=>{let a=0;for(let i=0,j=c.length-1;i<c.length;j=i++)a+=(c[j][0]+c[i][0])*(c[j][1]-c[i][1]);return t+Math.abs(a/2)},0)}
 function rules(e){
   const all=e.items.filter(i=>i.st!=='quitar'),out=[];
   const of=k=>all.filter(i=>CI(i).k===k),one=t=>all.find(i=>i.t===t);
@@ -541,12 +542,15 @@ function horizonteVentana(e,a){const c=S.casa;if(!c?.perfil?.entorno)return null
   if(!HV.has(k)){const F=fachadaDe(c,azMira);HV.set(k,horizonteDesde(c.perfil.entorno,F.x,F.y,alturaVentana(c),false))}return HV.get(k)}
 const horizonEn=(az,e,a)=>{const az5=Math.round(((az%360)+360)%360/5)%72;if(e&&a){const hv=horizonteVentana(e,a);if(hv)return hv[az5]}const h=S.casa?.perfil?.horizonte;return h?h.bins[az5]:0};
 // dibujo del edificio y sus vecinos (solo huellas, sin foto) para tocar dónde está el piso
-function edificiosSvg(c){const en=c.perfil.entorno,P=pisoXY(c),R2=45;let s=`<svg id="cMapa" viewBox="${-R2} ${-R2} ${R2*2} ${R2*2}" style="width:100%;max-width:360px;aspect-ratio:1;background:#FBFAF7;border:1px solid var(--line2);border-radius:12px;touch-action:none">`;
+function edificiosSvg(c){const en=c.perfil.entorno,P=pisoXY(c),R2=45;let s=`<svg id="cMapa" viewBox="${-R2} ${-R2} ${R2*2} ${R2*2}" style="width:100%;max-width:360px;aspect-ratio:1;background:#FBFAF7;border:1px solid var(--line2);border-radius:12px;touch-action:pan-y">`;
   const propio=en.edificios.find(b=>enPol(b.p,P.x,P.y));
   en.edificios.forEach(b=>{if(!b.p.some(([x,y])=>Math.abs(x)<R2*1.5&&Math.abs(y)<R2*1.5))return;const g=Math.min(1,b.h/30);
     s+=`<polygon points="${b.p.map(([x,y])=>x+','+(-y)).join(' ')}" fill="${b===propio?'#CFE3D6':`rgba(60,70,65,${.12+g*.4})`}" stroke="${b===propio?'#1F6F55':'#6A746E'}" stroke-width="${b===propio?.5:.25}"/>`;
     const cx=b.p.reduce((a,q)=>a+q[0],0)/b.p.length,cy=b.p.reduce((a,q)=>a+q[1],0)/b.p.length;if(Math.abs(cx)<R2&&Math.abs(cy)<R2)s+=`<text x="${cx}" y="${-cy}" font-size="2.6" text-anchor="middle" dominant-baseline="central" fill="#26302B" pointer-events="none">${Math.round(b.h/ALT_PLANTA)}</text>`});
-  fachadas(c).forEach(f=>{const dx=Math.sin(rad(f.az))*4,dy=Math.cos(rad(f.az))*4;s+=`<text x="${f.mx+dx}" y="${-(f.my+dy)}" font-size="2.6" font-weight="700" fill="#1F6F55" text-anchor="middle" dominant-baseline="central" pointer-events="none">${f.az}°</text>`});
+  if(propio){const fn=c.perfil.fachadasN||[],n=propio.p.length;let A=0;for(let i=0;i<n;i++){const p1=propio.p[i],p2=propio.p[(i+1)%n];A+=p1[0]*p2[1]-p2[0]*p1[1]}const sg=A>0?1:-1;
+    for(let i=0;i<n;i++){const p1=propio.p[i],p2=propio.p[(i+1)%n],dx=p2[0]-p1[0],dy=p2[1]-p1[1],L=Math.hypot(dx,dy);if(L<1.5)continue;const az=Math.round((deg(Math.atan2(dy*sg,-dx*sg))+360)%360),f=fn.find(q=>q.i===i),mx=(p1[0]+p2[0])/2+Math.sin(rad(az))*3.5,my=(p1[1]+p2[1])/2+Math.cos(rad(az))*3.5;
+      s+=`<line x1="${p1[0]}" y1="${-p1[1]}" x2="${p2[0]}" y2="${-p2[1]}" stroke="${f?'#C2542C':'transparent'}" stroke-width="${f?1:0}"/><line data-edge="${i}" data-az="${az}" x1="${p1[0]}" y1="${-p1[1]}" x2="${p2[0]}" y2="${-p2[1]}" stroke="rgba(31,111,85,.001)" stroke-width="4" style="cursor:pointer"/>`;
+      s+=`<text x="${mx}" y="${-my}" font-size="2.4" font-weight="700" fill="${f?'#C2542C':'#1F6F55'}" text-anchor="middle" dominant-baseline="central" pointer-events="none">${f?esc(f.nombre)+' · ':''}${az}°</text>`}}
   s+=`<circle cx="${P.x}" cy="${-P.y}" r="1.6" fill="#C2542C" stroke="#fff" stroke-width=".5"/><text x="${-R2+2}" y="${-R2+5}" font-size="3.5" font-weight="700" fill="#24312C">N ↑</text>`;
   return s+'</svg>'}
 const RUMBO=a=>['norte','noreste','este','sureste','sur','suroeste','oeste','noroeste'][Math.round(a/45)%8];
@@ -694,16 +698,16 @@ let svgEl=null;
 function renderPlan(e,rs,sc){
   const m=$('main');
   const u=solUI(),cs=coordsCasa();
-  m.innerHTML=`<div class="between" style="min-height:36px;gap:10px;flex-wrap:wrap"><div class="row" style="gap:8px;flex-wrap:wrap"><div class="seg" style="grid-template-columns:repeat(3,auto)">${[[false,'Sin luz'],['sol','☀︎ Sol'],['mapa','Mapa de luz']].map(([k,t])=>`<button data-lv="${k}" class="${u.ver===k||(!u.ver&&!k)?'on':''}" style="padding:0 12px">${t}</button>`).join('')}</div>
+  m.innerHTML=`<div class="between" style="min-height:44px;gap:10px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none"><div class="row" style="gap:8px;flex-wrap:nowrap;flex:none"><div class="seg" style="grid-template-columns:repeat(3,auto)">${[[false,'Sin luz'],['sol','☀︎ Sol'],['mapa','Mapa de luz']].map(([k,t])=>`<button data-lv="${k}" class="${u.ver===k||(!u.ver&&!k)?'on':''}" style="padding:0 12px">${t}</button>`).join('')}</div>
       ${u.ver==='sol'?(cs?`<select id="lvEst" style="height:36px;border:1px solid var(--line2);border-radius:10px;padding:0 8px;background:#fff">${Object.keys(ESTACIONES).map(k=>`<option value="${k}"${k===u.est?' selected':''}>${ESTACIONES[k].n.split(' (')[0]}</option>`).join('')}<option value="anual"${u.est==='anual'?' selected':''}>Todo el año (media)</option></select>
         <div class="seg" style="grid-template-columns:auto auto"><button data-dia="0" class="${!u.dia&&u.est!=='anual'?'on':''}" style="padding:0 10px">Una hora</button><button data-dia="1" class="${u.dia||u.est==='anual'?'on':''}" style="padding:0 10px">Día completo</button></div>
-        ${u.dia||u.est==='anual'?`<span class="row hint" style="gap:5px">horas de sol: ${SOLH.map(([h,c2])=>`<span class="sw" style="background:${c2}"></span>${h}`).join(' ')}</span>`:`<input type="range" id="lvT" min="5" max="20" step=".25" value="${u.t}" style="width:160px"><b id="lvH" style="font-size:13px">${relojDe(u.t,cs.lon,ESTACIONES[u.est].mes)}</b>`}`:'<span class="hint">Pon la ubicación en Casa para ver el sol.</span>'):u.ver==='mapa'?`<span class="row hint" style="gap:6px"><span class="sw" style="background:#8FA9C4"></span>poca <span class="sw" style="background:#F2D27A"></span>media <span class="sw" style="background:#F09A3E"></span>mucha luz${cs?' (primavera)':' (sin ubicación: solo orientación)'}</span>`:'<span class="hint">Arrastra para mover · toca para seleccionar</span>'}</div>
-    <label class="row" style="gap:6px;font-size:12px;font-weight:600;color:var(--ink2)">🧭 Arriba mira al<select id="barArr" style="height:36px;border:1px solid var(--line2);border-radius:10px;padding:0 8px;background:#fff;max-width:200px">${opcionesArriba(e)}</select></label></div>
-    <div class="stage" id="stage"></div>
+        ${u.dia||u.est==='anual'?`<span class="row hint" style="gap:5px">horas de sol: ${SOLH.map(([h,c2])=>`<span class="sw" style="background:${c2}"></span>${h}`).join(' ')}</span>`:`<button class="chipbtn" id="lvPlay" style="min-width:44px;justify-content:center">${S.playT?'❚❚':'▶︎'}</button><input type="range" id="lvT" min="5" max="20" step=".25" value="${u.t}" style="width:150px"><b id="lvH" style="font-size:13px;min-width:44px;display:inline-block;font-variant-numeric:tabular-nums">${relojDe(u.t,cs.lon,ESTACIONES[u.est].mes)}</b>`}`:'<span class="hint">Pon la ubicación en Casa para ver el sol.</span>'):u.ver==='mapa'?`<span class="row hint" style="gap:6px"><span class="sw" style="background:#8FA9C4"></span>poca <span class="sw" style="background:#F2D27A"></span>media <span class="sw" style="background:#F09A3E"></span>mucha luz${cs?' (primavera)':' (sin ubicación: solo orientación)'}</span>`:'<span class="hint">Arrastra para mover · toca para seleccionar</span>'}</div>
+    <button class="chipbtn" id="barOri" style="flex:none;${S.orientar?'background:var(--acc);color:#fff;border-color:var(--acc)':''}">🧭 ${S.orientar?'Toca una pared…':'Arriba: '+RUMBO(arribaAz(e))+' · '+Math.round(arribaAz(e))+'°'}</button></div>
+    <div class="stage" id="stageWrap" style="position:relative"><div id="stage" style="position:absolute;inset:0;display:flex"></div><div style="position:absolute;right:6px;bottom:6px;display:flex;flex-direction:column;gap:6px;z-index:2"><button class="chipbtn" id="zIn" style="width:44px;justify-content:center;font-size:20px">＋</button><button class="chipbtn" id="zOut" style="width:44px;justify-content:center;font-size:20px">−</button><button class="chipbtn" id="zFit" style="width:44px;justify-content:center">⤢</button></div></div>
     <div class="bar"><button class="chipbtn" id="addBtn" style="background:var(--acc);color:#fff;border:0">＋ Añadir</button><button class="chipbtn" id="photoBtn" style="border-color:var(--acc);color:var(--acc)">📷 Desde fotos</button>
       ${['sofa','sillon','mesa','lampara','alfombra','planta','radiador'].map(t=>{const c=KC[CAT[t].k];return `<button class="chipbtn" data-add="${t}"><span class="sw" style="background:${c.bg};border-color:${c.bd}"></span>${CAT[t].n}</button>`}).join('')}
       <button class="chipbtn" data-addo="puerta">Puerta</button><button class="chipbtn" data-addo="ventana">Ventana</button></div>`;
-  bindSol();$('barArr').onchange=ev=>{setArriba(E(),ev.target.value);save();render()};$('addBtn').onclick=openCatalog;$('photoBtn').onclick=openFotos;
+  bindSol();$('barOri').onclick=()=>{S.orientar=!S.orientar;S.oriLado=null;if(S.orientar){S.sel=null;toast('Toca la pared del plano que da a una fachada o a un punto cardinal')}render()};$('zIn').onclick=()=>{const z=zoomDe(E());z.k=clamp(z.k*1.4,1,6);aplicaZoom(E())};$('zOut').onclick=()=>{const z=zoomDe(E());z.k=clamp(z.k/1.4,1,6);aplicaZoom(E())};$('zFit').onclick=()=>{const z=zoomDe(E());z.k=1;z.x=0;z.y=0;aplicaZoom(E())};$('addBtn').onclick=openCatalog;$('photoBtn').onclick=openFotos;
   m.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>addItem(b.dataset.add));
   m.querySelectorAll('[data-addo]').forEach(b=>b.onclick=()=>addOpening(b.dataset.addo));
   drawPlan(e,rs);
@@ -716,7 +720,7 @@ function drawPlan(e,rs){
   const st=$('stage');if(!st)return;
   const pad=Math.max(e.L,e.W)*.09+30,wt=Math.max(6,Math.min(e.L,e.W)*.022),wi=warnIds(rs),hi=new Set(S.hi);
   const fs=Math.max(e.L,e.W)/52;
-  const vb=`${-pad} ${-pad} ${e.L+pad*2} ${e.W+pad*2}`;
+  const vb=vbDe(e);
   let h=`<defs><pattern id="g" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke="#EEF1EC" stroke-width="${fs*.08}"/></pattern>
   <pattern id="q" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#F6F6F4"/><rect width="6" height="12" fill="#ECECE8"/></pattern></defs>
   <rect x="${-wt}" y="${-wt}" width="${e.L+wt*2}" height="${e.W+wt*2}" fill="#24312C" rx="${wt*.4}"/>
@@ -810,8 +814,17 @@ function patDef(i,base,vertical){const tu=texUrl(i.tex);if(tu)return `<pattern i
   return ''}
 const patFill=(i,base,vertical)=>(i.tex&&TX.url.has(i.tex))||(i.dibujo&&i.dibujo!=='liso')?`url(#p${i.id}${vertical?'v':''})`:(i.color||base);
 function toCm(ev){const p=svgEl.createSVGPoint();p.x=ev.clientX;p.y=ev.clientY;const m=svgEl.getScreenCTM();return m?p.matrixTransform(m.inverse()):{x:0,y:0}}
+const zoomDe=e=>{S.zm=S.zm||{};return S.zm[e.id]||(S.zm[e.id]={k:1,x:0,y:0})};
+function vbDe(e){const pad=Math.max(e.L,e.W)*.09+30,W0=e.L+pad*2,H0=e.W+pad*2,z=zoomDe(e);if(z.k<=1.001){z.k=1;z.x=0;z.y=0}
+  const w=W0/z.k,h=H0/z.k;z.x=clamp(z.x,-(W0-w)/2,(W0-w)/2);z.y=clamp(z.y,-(H0-h)/2,(H0-h)/2);return `${-pad+(W0-w)/2+z.x} ${-pad+(H0-h)/2+z.y} ${w} ${h}`}
+function aplicaZoom(e){if(svgEl)svgEl.setAttribute('viewBox',vbDe(e))}
 function bindPlan(){
-  svgEl.onpointerdown=ev=>{const e=E(),g=ev.target.closest('[data-id],[data-oid],[data-rs]');const p=toCm(ev);
+  const P2=S.ptrs=new Map();
+  svgEl.onpointerdown=ev=>{const e=E();P2.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+    if(P2.size===2){const [a,b]=[...P2.values()],z=zoomDe(e);S.drag=null;S.pinch={d0:Math.hypot(a.x-b.x,a.y-b.y),m0:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},z0:{...z}};try{svgEl.setPointerCapture(ev.pointerId)}catch(x){}return}
+    const g=ev.target.closest('[data-id],[data-oid],[data-rs]');const p=toCm(ev);
+    if(S.orientar){const dw={t:Math.abs(p.y),b:Math.abs(e.W-p.y),l:Math.abs(p.x),r:Math.abs(e.L-p.x)},ld=Object.keys(dw).reduce((m,k)=>dw[k]<dw[m]?k:m,'t');if(dw[ld]<Math.max(60,Math.min(e.L,e.W)*.15)){S.oriLado=ld;render()}else toast('Toca cerca de una pared');return}
+    if(!g&&zoomDe(e).k>1.01){try{svgEl.setPointerCapture(ev.pointerId)}catch(x){}S.drag={kind:'pan',c0:{x:ev.clientX,y:ev.clientY},z0:{...zoomDe(e)},moved:false};return}
     if(!g&&S.moveScan&&e.escaneo?.ver){try{svgEl.setPointerCapture(ev.pointerId)}catch(x){}S.drag={kind:'scan',p0:p,o:{x:e.escaneo.dx||0,y:e.escaneo.dy||0},moved:false};return}
     if(!g){if(S.sel){S.sel=null;S.hi=[];render()}return}
     try{svgEl.setPointerCapture(ev.pointerId)}catch(x){}
@@ -819,7 +832,11 @@ function bindPlan(){
     if(g.dataset.oid){const a=e.aberturas.find(q=>q.id===g.dataset.oid);if(S.sel!==a.id){S.sel=a.id;S.hi=[];renderPlanAside(e,rules(e),null);drawPlan(e,rules(e))}const al=(a.lado==='t'||a.lado==='b')?p.x:p.y;S.drag={kind:'o',id:a.id,p0:p,o:a.pos,off:al-a.pos,moved:false};return}
     const i=e.items.find(q=>q.id===g.dataset.id);if(S.sel!==i.id){S.sel=i.id;S.hi=[];const rs=rules(e);renderPlanAside(e,rs,null);drawPlan(e,rs)}
     S.drag={kind:'i',id:i.id,p0:p,o:{x:i.x,y:i.y},moved:false}};
-  svgEl.onpointermove=ev=>{const d=S.drag;if(!d)return;const e=E(),p=toCm(ev),dx=p.x-d.p0.x,dy=p.y-d.p0.y;if(Math.abs(dx)+Math.abs(dy)>2)d.moved=true;if(!d.moved)return;
+  svgEl.onpointermove=ev=>{if(P2.has(ev.pointerId))P2.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+    if(S.pinch&&P2.size>=2){const e=E(),[a,b]=[...P2.values()],pc=S.pinch,z=zoomDe(e),k=clamp(pc.z0.k*Math.hypot(a.x-b.x,a.y-b.y)/pc.d0,1,6),ppc=svgEl.getScreenCTM().a;
+      z.k=k;z.x=pc.z0.x-((a.x+b.x)/2-pc.m0.x)/ppc;z.y=pc.z0.y-((a.y+b.y)/2-pc.m0.y)/ppc;aplicaZoom(e);return}
+    {const d=S.drag;if(d&&d.kind==='pan'){const e=E(),z=zoomDe(e),ppc=svgEl.getScreenCTM().a,dx=ev.clientX-d.c0.x,dy=ev.clientY-d.c0.y;if(Math.abs(dx)+Math.abs(dy)>4)d.moved=true;z.x=d.z0.x-dx/ppc;z.y=d.z0.y-dy/ppc;aplicaZoom(e);return}}
+    const d=S.drag;if(!d)return;const e=E(),p=toCm(ev),dx=p.x-d.p0.x,dy=p.y-d.p0.y;if(Math.abs(dx)+Math.abs(dy)>2)d.moved=true;if(!d.moved)return;
     if(d.kind==='i'){const i=e.items.find(q=>q.id===d.id),x=eff(i);let nx=snap(d.o.x+dx),ny=snap(d.o.y+dy);
       // imán a las paredes
       if(Math.abs(d.o.x+dx)<8)nx=0;if(Math.abs(d.o.y+dy)<8)ny=0;if(Math.abs(e.L-(d.o.x+dx+x.w))<8)nx=e.L-x.w;if(Math.abs(e.W-(d.o.y+dy+x.d))<8)ny=e.W-x.d;
@@ -831,15 +848,27 @@ function bindPlan(){
       const al=(a.lado==='t'||a.lado==='b')?p.x:p.y;a.pos=clamp(snap(al-d.off),0,wallLen(e,a.lado)-a.ancho)}
     else if(d.kind==='rs'){const i=e.items.find(q=>q.id===d.id);let w=clamp(snap(d.o.w+dx),10,e.L-i.x),dd=clamp(snap(d.o.d+dy),5,e.W-i.y);if(i.rot%180){i.d=w;i.w=dd}else{i.w=w;i.d=dd}}
     liveUpdate()};
-  const up=()=>{if(S.drag){const moved=S.drag.moved;S.drag=null;if(moved){save();render()}}};
+  const up=ev=>{P2.delete(ev.pointerId);if(S.pinch){if(P2.size<2)S.pinch=null;return}
+    if(S.drag){const d=S.drag,moved=d.moved;S.drag=null;if(d.kind==='pan'){if(!moved&&S.sel){S.sel=null;S.hi=[];render()}return}if(moved){save();render()}}};
   svgEl.onpointerup=up;svgEl.onpointercancel=up;
 }
 let raf=0;function liveUpdate(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;const e=E(),rs=rules(e),sc=score(rs);drawPlan(e,rs);renderPlanAside(e,rs,sc);$('ring').style.background=`conic-gradient(${scoreColor(sc)} ${sc*3.6}deg,#E6E9E3 0)`;$('ringN').textContent=sc})}
 
 function stepper(key,label,v,min,max){return `<div class="between"><span style="font-size:13px;font-weight:600;color:var(--ink2)">${label}</span><div class="stepper"><button data-dec="${key}" aria-label="Reducir">−</button><input type="number" inputmode="numeric" data-num="${key}" value="${v}" min="${min}" max="${max}"><button data-inc="${key}" aria-label="Aumentar">+</button></div></div>`}
+const SIDE_OFF={t:0,r:90,b:180,l:270};
+function orientarA(e,lado,az,nombre){e.az=((Math.round(az)-SIDE_OFF[lado])%360+360)%360;e.arriba=COMPASS[Math.round(e.az/90)%4];e.fach=nombre?{lado,nombre}:null;delete e.azF;S.orientar=false;S.oriLado=null;HV.clear();save();render();toast('Orientación guardada: arriba del plano mira al '+RUMBO(e.az)+' ('+e.az+'°)')}
+function orientarPanel(e){const lado=S.oriLado,fn=(S.casa.perfil.fachadasN||[]),actual=(arribaAz(e)+SIDE_OFF[lado])%360;
+  return `<div class="list"><div class="lab">Orientar el espacio</div><div class="big">Pared ${{t:'de arriba',r:'de la derecha',b:'de abajo',l:'de la izquierda'}[lado]}</div><div class="hint" style="font-size:12px">¿Hacia dónde da esta pared? Ahora: ${RUMBO(actual)} · ${Math.round(actual)}°</div>
+    ${fn.length?`<div style="font-size:13px;font-weight:700;margin-top:6px">Fachadas guardadas</div>${fn.map((f,k)=>`<button class="btn" data-ofa="${k}" style="height:auto;padding:10px;text-align:left">${esc(f.nombre)} <span class="hint">· ${f.az}° (${RUMBO(f.az)})</span></button>`).join('')}`:`<div class="hint" style="font-size:12px">En Casa puedes tocar cada lado de tu edificio en el dibujo del Catastro y ponerle nombre (calle, patio…). Aparecerán aquí.</div>`}
+    <div style="font-size:13px;font-weight:700;margin-top:6px">O un punto cardinal</div><div class="grid2" style="grid-template-columns:repeat(4,1fr)">${RUMBOS8.map(([k,g])=>`<button class="btn" data-org="${g}" style="height:40px">${k}</button>`).join('')}</div>
+    <div class="between"><span style="font-size:13px">Grados exactos</span><span class="row" style="gap:6px"><input id="oriDeg" type="number" inputmode="numeric" min="0" max="359" value="${Math.round(actual)}" style="width:80px;height:38px;border:1px solid var(--line2);border-radius:10px;padding:0 8px"><button class="btn" id="oriOk" style="height:38px">Usar</button></span></div>
+    <button class="btn" id="oriCancel">Cancelar</button></div>`}
+function bindOrientar(e){const lado=S.oriLado,fn=(S.casa.perfil.fachadasN||[]);document.querySelectorAll('[data-ofa]').forEach(b=>b.onclick=()=>{const f=fn[+b.dataset.ofa];orientarA(e,lado,f.az,f.nombre)});
+  document.querySelectorAll('[data-org]').forEach(b=>b.onclick=()=>orientarA(e,lado,+b.dataset.org));$('oriOk').onclick=()=>{const v=+$('oriDeg').value;if(isFinite(v))orientarA(e,lado,v)};$('oriCancel').onclick=()=>{S.orientar=false;S.oriLado=null;render()}}
 function renderPlanAside(e,rs,sc){
   if(sc==null)sc=score(rs);
   const a=$('aside'),it=e.items.find(i=>i.id===S.sel),op=e.aberturas.find(o=>o.id===S.sel);let h='';
+  if(S.orientar&&S.oriLado){a.innerHTML=orientarPanel(e);bindOrientar(e);return}
   if(it){const c=CI(it),x=eff(it);
     h+=`<div style="display:flex;flex-direction:column;gap:4px"><div class="lab">Seleccionado · ${esc(c.g)}</div><input id="iName" value="${esc(nm(it))}" class="big" style="border:0;padding:0;background:transparent;width:100%"><div class="hint">${it.w} × ${it.d} × ${it.h} cm · girado ${it.rot%360}°</div></div>
       <div class="list">${stepper('w','Ancho',it.w,5,1000)}${stepper('d','Fondo',it.d,5,1000)}${stepper('h','Alto',it.h,1,400)}${c.k==='tv'?stepper('pulgadas','Tele (pulgadas)',it.pulgadas||55,20,120):''}</div>
@@ -872,13 +901,13 @@ function renderPlanAside(e,rs,sc){
   else{
     h+=`<div style="display:flex;flex-direction:column;gap:4px"><div class="lab">Espacio</div><input id="eName" value="${esc(e.nombre)}" class="big" style="border:0;padding:0;background:transparent;width:100%"></div>
       <div class="grid2"><label class="field">Uso<select id="eTipo">${Object.entries(TIPOS).map(([k,v])=>`<option value="${k}"${k===e.tipo?' selected':''}>${v}</option>`).join('')}</select></label>
-      <label class="field">Arriba del plano mira al<select id="eArr">${opcionesArriba(e)}</select></label></div>
-      ${fachadas(S.casa).length?'<div class="hint" style="font-size:11px;margin-top:-4px">Elige la fachada hacia la que mira la pared de arriba del plano. En Casa ves cada fachada con sus grados.</div>':''}
+      <div class="field"><span>Orientación</span><button class="btn" id="eOri" style="height:44px">🧭 ${RUMBO(arribaAz(e))} · ${Math.round(arribaAz(e))}°${e.fach?' · '+esc(e.fach.nombre):''}</button></div></div>
+      <div class="hint" style="font-size:11px;margin-top:-4px">Toca 🧭 y luego la pared del plano que da a una fachada (calle, patio…) o a un punto cardinal.</div>
       <div class="list">${stepper('L','Largo',e.L,100,3000)}${stepper('W','Ancho',e.W,100,3000)}${stepper('H','Alto',e.H,180,600)}</div>
       <label class="field">Color de las paredes<input type="color" id="eColor" value="${e.color||'#EBE6DC'}"></label>
-      <div class="list"><div class="between"><span style="font-size:13px;font-weight:600;color:var(--ink2)">Forma</span><select id="eForma" style="height:38px;border:1px solid var(--line2);border-radius:10px;padding:0 8px;background:#fff">${[['rect','Rectangular'],['tl','En L (falta arriba izq.)'],['tr','En L (falta arriba der.)'],['bl','En L (falta abajo izq.)'],['br','En L (falta abajo der.)'],...(e.contorno&&!e.recorte?[['dxf','Forma del plano importado']]:[])].map(([k,v])=>`<option value="${k}"${k===(e.recorte?e.recorte.esquina:e.contorno?'dxf':'rect')?' selected':''}>${v}</option>`).join('')}</select></div>
+      <div class="list"><div class="between"><span style="font-size:13px;font-weight:600;color:var(--ink2)">Forma</span><select id="eForma" style="height:38px;border:1px solid var(--line2);border-radius:10px;padding:0 8px;background:#fff">${[['rect','Rectangular'],['tl','En L (falta arriba izq.)'],['tr','En L (falta arriba der.)'],['bl','En L (falta abajo izq.)'],['br','En L (falta abajo der.)'],...(polysDe(e)&&!e.recorte?[['dxf',e.contornos?'Forma de los espacios unidos':'Forma del plano importado']]:[])].map(([k,v])=>`<option value="${k}"${k===(e.recorte?e.recorte.esquina:polysDe(e)?'dxf':'rect')?' selected':''}>${v}</option>`).join('')}</select></div>
       ${e.recorte?stepper('rcw','Hueco: ancho',e.recorte.w,20,e.L-50)+stepper('rch','Hueco: fondo',e.recorte.h,20,e.W-50):''}</div>
-      <div class="note">Mide con cinta el largo, el ancho y el alto: mandan sobre todo lo demás. Toca un mueble para editarlo, o una puerta o ventana para moverla.</div><div class="sep"></div>${solPanel(e)}<div class="sep"></div>${scanPanel(e)}`}
+      <div class="note">Mide con cinta el largo, el ancho y el alto: mandan sobre todo lo demás. Toca un mueble para editarlo, o una puerta o ventana para moverla.</div><div class="sep"></div>${scanPanel(e)}`}
   const on=rs.filter(r=>!r.off),nOk=on.filter(r=>r.st==='ok').length,nW=on.filter(r=>r.st==='warn').length,nB=on.filter(r=>r.st==='bad').length;
   const iss=on.filter(r=>r.st!=='ok').sort((x,y)=>(x.st==='bad'?0:1)-(y.st==='bad'?0:1)).slice(0,3);
   h+=`<div class="between"><h2>Revisión rápida</h2><button class="btn" style="border:0;height:36px;color:var(--acc);font-weight:700" id="goRules">Ver todas</button></div>
@@ -894,6 +923,9 @@ function solPanel(e){const u=solUI(),c=coordsCasa(),vs=e.aberturas.filter(a=>a.t
 function bindSol(){const u=solUI();$('solVer')&&($('solVer').onclick=()=>{u.ver=u.ver==='sol'?false:'sol';render()});document.querySelectorAll('[data-est]').forEach(b=>b.onclick=()=>{u.est=b.dataset.est;u.ver='sol';render()});
   document.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{u.ver=b.dataset.lv==='false'?false:b.dataset.lv;render()});
   $('lvEst')&&($('lvEst').onchange=ev=>{u.est=ev.target.value;render()});document.querySelectorAll('[data-dia]').forEach(b=>b.onclick=()=>{u.dia=b.dataset.dia==='1';if(!u.dia&&u.est==='anual')u.est='invierno';render()});
+  $('lvPlay')&&($('lvPlay').onclick=()=>{if(S.playT){clearInterval(S.playT);S.playT=null;$('lvPlay').textContent='▶︎';return}if(u.t>=20)u.t=5;$('lvPlay').textContent='❚❚';
+    S.playT=setInterval(()=>{const sl=$('lvT');if(!sl||S.tab!=='plan'){clearInterval(S.playT);S.playT=null;return}u.t=Math.round((u.t+.25)*100)/100;if(u.t>20){u.t=20;clearInterval(S.playT);S.playT=null;$('lvPlay')&&($('lvPlay').textContent='▶︎')}
+      sl.value=u.t;const e=E();drawPlan(e,rules(e));const c=coordsCasa();if(c)$('lvH').textContent=relojDe(u.t,c.lon,ESTACIONES[u.est].mes)},280)});
   $('lvT')&&($('lvT').oninput=ev=>{u.t=+ev.target.value;const e=E();drawPlan(e,rules(e));const c=coordsCasa();if(c)$('lvH').textContent=relojDe(u.t,c.lon,ESTACIONES[u.est].mes)});
   $('solT')&&($('solT').oninput=ev=>{u.t=+ev.target.value;u.ver='sol';const e=E(),rs=rules(e);drawPlan(e,rs);const l=ev.target.parentElement.firstChild;const c=coordsCasa();if(c)l.textContent='Hora: '+relojDe(u.t,c.lon,ESTACIONES[u.est].mes)+' '})}
 function scanPanel(e){const sc=e.escaneo;
@@ -940,8 +972,8 @@ function bindAside(e){
     a.querySelectorAll('[data-abre]').forEach(b=>b.onclick=()=>{op.abre=b.dataset.abre;commit()});
     $('oHinge')&&($('oHinge').onclick=()=>{op.bisagra=op.bisagra==='b'?'a':'b';commit()});
     $('oDel').onclick=()=>{e.aberturas=e.aberturas.filter(q=>q!==op);S.sel=null;commit()}}
-  else{bindScan(e);bindSol();$('eForma').onchange=ev=>{const v=ev.target.value;if(v==='rect'){delete e.contorno;delete e.recorte}else if(v!=='dxf'){e.recorte={esquina:v,w:e.recorte?.w||Math.round(e.L/3/5)*5,h:e.recorte?.h||Math.round(e.W/3/5)*5};e.contorno=contornoL(e)}commit()};$('eName').onchange=ev=>{e.nombre=ev.target.value.trim()||'Espacio';commit()};$('eTipo').onchange=ev=>{e.tipo=ev.target.value;commit()};
-    $('eArr').onchange=ev=>{setArriba(e,ev.target.value);commit()};$('eColor').onchange=ev=>{e.color=ev.target.value;commit()}}
+  else{bindScan(e);bindSol();$('eForma').onchange=ev=>{const v=ev.target.value;if(v==='rect'){delete e.contorno;delete e.contornos;delete e.recorte}else if(v!=='dxf'){delete e.contornos;e.recorte={esquina:v,w:e.recorte?.w||Math.round(e.L/3/5)*5,h:e.recorte?.h||Math.round(e.W/3/5)*5};e.contorno=contornoL(e)}commit()};$('eName').onchange=ev=>{e.nombre=ev.target.value.trim()||'Espacio';commit()};$('eTipo').onchange=ev=>{e.tipo=ev.target.value;commit()};
+    $('eOri').onclick=()=>{S.orientar=true;S.oriLado=null;toast('Toca la pared del plano que da a una fachada o a un punto cardinal');render()};$('eColor').onchange=ev=>{e.color=ev.target.value;commit()}}
 }
 function bindScan(e){const sc=e.escaneo,commit=()=>{save();render()};
   $('sOpen')&&($('sOpen').onclick=()=>$('scanIn').click());if(!sc)return;
@@ -1187,12 +1219,25 @@ function renderRules(e,rs,sc){
 }
 
 /* ---------- casa ---------- */
+// une dos espacios en uno: rectángulo que los contiene, sus contornos reales, muebles y huecos en su sitio
+function unirEspacios(c,A,B){const oa=A.origen||{x:0,y:0},ob=B.origen||(A.origen?{x:oa.x+A.L,y:oa.y}:{x:A.L,y:0});
+  const x0=Math.min(oa.x,ob.x),y0=Math.min(oa.y,ob.y),x1=Math.max(oa.x+A.L,ob.x+B.L),y1=Math.max(oa.y+A.W,ob.y+B.W);
+  const n=nuevoEspacio(A.nombre+' + '+B.nombre,A.tipo,Math.round(x1-x0),Math.round(y1-y0));n.H=Math.max(A.H,B.H);n.color=A.color;n.arriba=A.arriba;if(isFinite(A.az))n.az=A.az;if(A.fach)n.fach=A.fach;n.origen={x:Math.round(x0),y:Math.round(y0)};
+  const polys=[];[[A,oa],[B,ob]].forEach(([E2,o])=>{const dx=o.x-x0,dy=o.y-y0;(polysDe(E2)||[[[0,0],[E2.L,0],[E2.L,E2.W],[0,E2.W]]]).forEach(P=>polys.push(P.map(([x,y])=>[Math.round(x+dx),Math.round(y+dy)])));
+    E2.items.forEach(i=>n.items.push({...JSON.parse(JSON.stringify(i)),id:uid(),x:i.x+dx,y:i.y+dy}));
+    E2.aberturas.forEach(a=>{const b=openBox(E2,a),q={x0:b.x0+dx,x1:b.x1+dx,y0:b.y0+dy,y1:b.y1+dy},tol=25;let lado=null,pos=0;
+      if(q.y0===q.y1){if(Math.abs(q.y0)<tol)lado='t';else if(Math.abs(q.y0-n.W)<tol)lado='b';pos=q.x0}else{if(Math.abs(q.x0)<tol)lado='l';else if(Math.abs(q.x0-n.L)<tol)lado='r';pos=q.y0}
+      if(lado)n.aberturas.push({...JSON.parse(JSON.stringify(a)),id:uid(),lado,pos:Math.round(pos)})})});
+  n.contornos=polys;n.unidos=[A,B].map(x=>JSON.parse(JSON.stringify(x)));n.conexUnidas=c.conexiones.filter(k=>[A.id,B.id].includes(k.a)||[A.id,B.id].includes(k.b)).map(k=>({...k}));
+  const k=c.espacios.indexOf(A);c.espacios=c.espacios.filter(x=>x!==A&&x!==B);c.espacios.splice(Math.min(k,c.espacios.length),0,n);
+  c.conexiones=c.conexiones.map(x=>({...x,a:[A.id,B.id].includes(x.a)?n.id:x.a,b:[A.id,B.id].includes(x.b)?n.id:x.b})).filter(x=>x.a!==x.b);return n}
 function renderCasa(){
   const c=S.casa,m=$('main');
   m.innerHTML=`<div class="between"><h1>Casa · <input id="cName" value="${esc(c.nombre)}" style="font:inherit;border:0;background:transparent;width:60%;padding:0"></h1></div>
   <div class="scroll"><div class="cols">
     <div class="panel"><div class="between"><h2>Espacios</h2><button class="btn acc" id="cAdd" style="height:38px">＋ Nuevo espacio</button></div>
-      <div class="list">${c.espacios.map((e,i)=>{const sc=score(rules(e));return `<div class="space ${i===S.ei?'on':''}"><div style="flex:1;min-width:0"><b>${esc(e.nombre)}</b><div class="hint" style="font-size:12px">${TIPOS[e.tipo]} · ${fmt(e.L/100,2)} × ${fmt(e.W/100,2)} m · ${e.items.length} piezas</div></div><span style="font-weight:800;color:${scoreColor(sc)}">${sc}</span><button class="btn" data-open="${i}" style="height:38px">Abrir</button><button class="btn" data-dupe="${i}" style="height:38px">Duplicar</button>${c.espacios.length>1?`<button class="x" data-del="${i}" aria-label="Borrar">×</button>`:''}</div>`}).join('')}</div>
+      <div class="list">${c.espacios.map((e,i)=>{const sc=score(rules(e));return `<div class="space ${i===S.ei?'on':''}"><div style="flex:1;min-width:0"><b>${esc(e.nombre)}</b><div class="hint" style="font-size:12px">${TIPOS[e.tipo]} · ${fmt(e.L/100,2)} × ${fmt(e.W/100,2)} m · ${e.items.length} piezas</div></div><span style="font-weight:800;color:${scoreColor(sc)}">${sc}</span><button class="btn" data-open="${i}" style="height:38px">Abrir</button><button class="btn" data-dupe="${i}" style="height:38px">Duplicar</button>${c.espacios.length>1?(S.unirA?(S.unirA===e.id?`<button class="btn" data-unircancel="1" style="height:38px">Cancelar</button>`:`<button class="btn" data-unirb="${i}" style="height:38px;background:var(--acc);color:#fff">Unir aquí</button>`):`<button class="btn" data-unir="${i}" style="height:38px">Unir</button>`):''}${e.unidos?`<button class="btn" data-separar="${i}" style="height:38px">Separar</button>`:''}${c.espacios.length>1?`<button class="x" data-del="${i}" aria-label="Borrar">×</button>`:''}</div>`}).join('')}</div>
+      ${S.unirA?`<div class="note">Elige con qué espacio unir «${esc((c.espacios.find(x=>x.id===S.unirA)||{}).nombre||'')}». Se verán como un solo espacio, con su forma real.</div>`:''}
       <div class="sep"></div>
       <div class="between"><h2>Qué los separa y qué se ve</h2><button class="btn" id="kAdd" style="height:38px"${c.espacios.length<2?' disabled':''}>＋ Conexión</button></div>
       <div class="hint" style="font-size:12px">Los espacios que se ven entre sí necesitan más coherencia de estilo y color; los aislados pueden variar más.</div>
@@ -1207,7 +1252,7 @@ function renderCasa(){
         <div id="cRes" class="list" style="gap:6px"></div>
         ${c.perfil.coords?`<div class="between" style="font-size:13px"><span>Planta del piso</span><select id="cPlanta" style="height:38px;border:1px solid var(--line2);border-radius:10px;padding:0 8px;background:#fff">${Array.from({length:16},(_,k)=>`<option value="${k}"${k===(+c.perfil.planta||0)?' selected':''}>${k?k+'ª':'Baja'}</option>`).join('')}</select></div>
         <div class="list" style="background:#F3F5F2;border-radius:14px;padding:12px;gap:6px"><b style="font-size:13px">Edificios del entorno</b>
-          ${c.perfil.horizonte?`<div style="font-size:12px;line-height:1.45">${c.perfil.horizonte.n} edificios del Catastro en 150 m. ${(()=>{const b=c.perfil.horizonte.bins,mx=Math.max(...b);return mx?`Tapan hasta ${mx}° hacia el ${RUMBO(b.indexOf(mx)*5)} (vistos desde la planta ${+c.perfil.planta?c.perfil.planta+'ª':'baja'}).`:'Desde tu planta no tapan el sol.'})()}</div><div style="font-size:12px;font-weight:600;margin-top:4px">Dónde está tu piso en el edificio</div><div class="hint" style="font-size:11px">Toca en el dibujo la parte del edificio donde está tu piso (el punto rojo). Los números son las plantas de cada edificio. Cada ventana calcula el sol desde su fachada, también si da a un patio.</div>${edificiosSvg(c)}
+          ${c.perfil.horizonte?`<div style="font-size:12px;line-height:1.45">${c.perfil.horizonte.n} edificios del Catastro en 150 m. ${(()=>{const b=c.perfil.horizonte.bins,mx=Math.max(...b);return mx?`Tapan hasta ${mx}° hacia el ${RUMBO(b.indexOf(mx)*5)} (vistos desde la planta ${+c.perfil.planta?c.perfil.planta+'ª':'baja'}).`:'Desde tu planta no tapan el sol.'})()}</div><div style="font-size:12px;font-weight:600;margin-top:4px">Dónde está tu piso en el edificio</div><div class="hint" style="font-size:11px">Toca en el dibujo la parte del edificio donde está tu piso (el punto rojo). Los números son las plantas de cada edificio. Toca un lado de tu edificio para ponerle nombre (calle, patio…); luego, en el plano, con 🧭 eliges qué pared da a esa fachada. Cada ventana calcula el sol desde su fachada, también si da a un patio.</div>${edificiosSvg(c)}
           <div style="font-size:12px;font-weight:600;margin-top:4px">Lo que tapan desde tu piso</div>${horizonteSvg(c.perfil.horizonte)}<div class="hint" style="font-size:11px">Altura del sol que tapan los edificios en cada dirección. Se usa en las horas de sol y en la luz de las plantas. El terreno no se tiene en cuenta.</div>`:'<div class="hint" style="font-size:12px">Trae del Catastro las huellas y plantas de los edificios de alrededor para que el sol tenga en cuenta lo que tapan. No se descarga ninguna foto aérea.</div>'}
           <button class="btn" id="cEnt">${c.perfil.horizonte?'Actualizar edificios':'Traer edificios del Catastro'}</button></div>`:''}
         <label class="row" style="font-size:13px;gap:8px"><input type="checkbox" id="cMasc" ${c.perfil.mascotas?'checked':''}> Hay perros o gatos en casa (avisa de plantas tóxicas)</label>
@@ -1225,6 +1270,9 @@ function renderCasa(){
   $('cName').onchange=ev=>{c.nombre=ev.target.value.trim()||'Mi casa';save();render()};
   $('cAdd').onclick=addSpace;
   m.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{S.ei=+b.dataset.open;S.sel=null;S.tab='plan';render();save()});
+  m.querySelectorAll('[data-unir]').forEach(b=>b.onclick=()=>{S.unirA=c.espacios[+b.dataset.unir].id;render()});m.querySelectorAll('[data-unircancel]').forEach(b=>b.onclick=()=>{S.unirA=null;render()});
+  m.querySelectorAll('[data-unirb]').forEach(b=>b.onclick=()=>{const A=c.espacios.find(x=>x.id===S.unirA),B=c.espacios[+b.dataset.unirb];S.unirA=null;const n=unirEspacios(c,A,B);S.ei=c.espacios.indexOf(n);save();render();toast(`«${n.nombre}» creado. Puedes separarlo cuando quieras.`)});
+  m.querySelectorAll('[data-separar]').forEach(b=>b.onclick=()=>{const e=c.espacios[+b.dataset.separar],k=c.espacios.indexOf(e);c.espacios.splice(k,1,...e.unidos);c.conexiones=c.conexiones.filter(x=>x.a!==e.id&&x.b!==e.id).concat(e.conexUnidas||[]);S.ei=k;save();render();toast('Separado en los espacios originales (los cambios hechos en el espacio unido no se conservan)')});
   m.querySelectorAll('[data-dupe]').forEach(b=>b.onclick=()=>{const src=c.espacios[+b.dataset.dupe],n=JSON.parse(JSON.stringify(src));n.id=uid();n.nombre=src.nombre+' (copia)';n.items.forEach(i=>i.id=uid());n.aberturas.forEach(a=>a.id=uid());c.espacios.push(n);save();render()});
   m.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const i=+b.dataset.del,e=c.espacios[i];if(!confirm('¿Borrar «'+e.nombre+'» y todo lo que tiene?'))return;c.espacios.splice(i,1);c.conexiones=c.conexiones.filter(k=>k.a!==e.id&&k.b!==e.id);S.ei=clamp(S.ei>=i?S.ei-1:S.ei,0,c.espacios.length-1);save();render()});
   $('kAdd').onclick=()=>{if(c.espacios.length<2)return;c.conexiones.push({id:uid(),a:c.espacios[0].id,b:c.espacios[1].id,via:'puerta',seVen:true});save();render()};
@@ -1234,7 +1282,10 @@ function renderCasa(){
   $('cSel').onchange=ev=>{const v=ev.target.value;save();if(v==='+'){const n=normCasa({id:uid(),v:1,nombre:'Casa '+(S.casas.length+1),espacios:[nuevoEspacio('Salón','salon')],conexiones:[]});S.casa=n;S.ei=0;save();toast('Casa nueva creada')}else{const n=loadCasa(v);if(n){S.casa=n;S.ei=0}}S.sel=null;render();save()};
   const entorno=async()=>{try{toast('Pidiendo edificios al Catastro…');const n=await traerEntorno(c);save();render();toast(n+' edificios del entorno guardados')}catch(x){toast('El Catastro no respondió ('+x.message+'). Puedes reintentarlo o marcar los edificios a mano en cada ventana.')}};
   const setCoords=(lat,lon,n,rc)=>{if(!isFinite(lat)||!isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180){toast('No entiendo esa ubicación');return}c.perfil.coords={lat:Math.round(lat*1e5)/1e5,lon:Math.round(lon*1e5)/1e5};c.perfil.ubicacion=n?String(n).split(',').slice(0,3).join(','):null;if(rc)c.perfil.catastro=rc;c.perfil.fuente=c.perfil.fuente||'manual';c.perfil.entorno=null;c.perfil.horizonte=null;c.perfil.piso=null;save();render();toast('Ubicación guardada');entorno()};
-  $('cMapa')&&($('cMapa').onpointerdown=ev=>{const sv=$('cMapa'),pt=sv.createSVGPoint();pt.x=ev.clientX;pt.y=ev.clientY;const q=pt.matrixTransform(sv.getScreenCTM().inverse());c.perfil.piso={x:Math.round(q.x*10)/10,y:Math.round(-q.y*10)/10};calcHorizonte(c);save();render()});
+  $('cMapa')&&($('cMapa').onclick=ev=>{const ed=ev.target.closest('[data-edge]');
+    if(ed){const i=+ed.dataset.edge,az=+ed.dataset.az,fn=c.perfil.fachadasN=c.perfil.fachadasN||[],f=fn.find(q=>q.i===i);const nm=prompt(`Nombre de esta fachada (${az}°, ${RUMBO(az)}). Por ejemplo: Calle, Patio, Jardín. Déjalo vacío para quitarlo.`,f?f.nombre:'');if(nm===null)return;
+      if(!nm.trim()){c.perfil.fachadasN=fn.filter(q=>q!==f)}else if(f){f.nombre=nm.trim().slice(0,30);f.az=az}else fn.push({i,az,nombre:nm.trim().slice(0,30)});save();render();return}
+    const sv=$('cMapa'),pt=sv.createSVGPoint();pt.x=ev.clientX;pt.y=ev.clientY;const q=pt.matrixTransform(sv.getScreenCTM().inverse());const enB=(P)=>c.perfil.entorno.edificios.findIndex(b=>enPol(b.p,P.x,P.y)),antes=enB(pisoXY(c));c.perfil.piso={x:Math.round(q.x*10)/10,y:Math.round(-q.y*10)/10};if(enB(c.perfil.piso)!==antes)c.perfil.fachadasN=[];calcHorizonte(c);save();render()});
   $('cPlanta')&&($('cPlanta').onchange=ev=>{c.perfil.planta=+ev.target.value;calcHorizonte(c);save();render()});$('cEnt')&&($('cEnt').onclick=entorno);
   $('cMasc').onchange=ev=>{c.perfil.mascotas=ev.target.checked;save();render()};
   const buscar=async()=>{const q=$('cCoords').value,box=$('cRes');if(!q.trim()){toast('Escribe una dirección, una referencia catastral o unas coordenadas');return}box.innerHTML='<div class="hint">Buscando…</div>';
@@ -1249,7 +1300,7 @@ function renderCasa(){
   $('cDel')&&($('cDel').onclick=()=>{if(!confirm('¿Borrar la casa «'+c.nombre+'»? No se puede deshacer.'))return;try{localStorage.removeItem(K.casa(c.id))}catch(x){}S.casas=S.casas.filter(x=>x.id!==c.id);S.casa=loadCasa(S.casas[0].id)||casaEjemplo();S.ei=0;save();render()});
   $('aside').innerHTML=`<div class="lab">Resumen</div><div class="big">${esc(c.nombre)}</div><div class="hint">${c.espacios.length} espacios · ${c.conexiones.filter(k=>k.seVen).length} conexiones que se ven</div>
     <div class="list">${c.espacios.map(e=>{const a=ambiente(e);return `<div class="card"><b style="font-size:13px">${esc(e.nombre)}</b><div style="font-size:12px;color:var(--mut);line-height:1.45">${TIPOS[e.tipo]} · humedad ${a.humedad}${a.calor.length?' · calefacción':''}${a.fuego.length?' · fuego':''}${a.ventanas.length?' · luz del '+[...new Set(a.ventanas.map(v=>CNAME[v.orient]))].join(' y '):''}</div></div>`}).join('')}</div>
-    <div class="hint" style="font-size:11px;margin-bottom:8px">Versión 16 · 20 dic</div><div class="note">${c.perfil.coords?(c.perfil.horizonte?'Las horas de sol de cada ventana usan la trayectoria real del sol y los edificios del Catastro de alrededor.':'Con la ubicación, las horas de sol de cada ventana se calculan con la trayectoria real del sol. Trae los edificios del entorno para que cuenten lo que tapan.'):'Sin ubicación, la luz se estima por la orientación de las ventanas. Ponla en «Perfil de la casa».'}</div>`;
+    <div class="hint" style="font-size:11px;margin-bottom:8px">Versión 17 · 20 dic</div><div class="note">${c.perfil.coords?(c.perfil.horizonte?'Las horas de sol de cada ventana usan la trayectoria real del sol y los edificios del Catastro de alrededor.':'Con la ubicación, las horas de sol de cada ventana se calculan con la trayectoria real del sol. Trae los edificios del entorno para que cuenten lo que tapan.'):'Sin ubicación, la luz se estima por la orientación de las ventanas. Ponla en «Perfil de la casa».'}</div>`;
 }
 async function exportCasa(){save();const c=S.casa,tex={};for(const e of c.espacios)for(const i of e.items)if(i.tex&&!tex[i.tex]){try{const b=await texGet(i.tex);if(b)tex[i.tex]=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)})}catch(x){}}
   const blob=new Blob([JSON.stringify({app:'espacio',v:1,casa:c,texturas:tex},null,1)],{type:'application/json'}),fn=(c.nombre.replace(/[\\/:*?"<>|]/g,'').trim()||'casa')+'.espacio.json';
@@ -1313,8 +1364,8 @@ function planoSvg(e,fs){const pl=S.casa.plano;if(!pl||!pl.ver||!e.origen)return 
   pl.capas.door.forEach(r=>h+=`<polyline points="${P(r)}" fill="none" stroke="#B08A5A" stroke-width="${fs*.08}"/>`);
   pl.capas.wall.forEach(r=>h+=`<polygon points="${P(r)}" fill="#5D6577" opacity=".55"/>`);
   return h+'</g>'}
-function contornoSvg(e){if(!e.contorno||e.contorno.length<3)return '';const pts=e.contorno.map(p=>p.join(',')).join(' ');
-  return `<path d="M0 0H${e.L}V${e.W}H0Z M${e.contorno.map(p=>p.join(' ')).join(' L')}Z" fill="url(#q)" fill-rule="evenodd" opacity=".85" pointer-events="none"/><polygon points="${pts}" fill="none" stroke="#24312C" stroke-width="${Math.max(e.L,e.W)/52*.18}" pointer-events="none"/>`}
+function contornoSvg(e){const PS=polysDe(e);if(!PS)return '';const id='cm'+e.id;
+  return `<mask id="${id}"><rect x="-5" y="-5" width="${e.L+10}" height="${e.W+10}" fill="white"/>${PS.map(P=>`<polygon points="${P.map(p=>p.join(',')).join(' ')}" fill="black"/>`).join('')}</mask><rect x="0" y="0" width="${e.L}" height="${e.W}" fill="url(#q)" opacity=".85" mask="url(#${id})" pointer-events="none"/>${PS.map(P=>`<polygon points="${P.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#24312C" stroke-width="${Math.max(2,Math.min(e.L,e.W)*.008)}" pointer-events="none"/>`).join('')}`}
 $('dxfIn').onchange=ev=>{const f=ev.target.files[0];ev.target.value='';importPlano(f)};
 
 /* ---------- 3D ---------- */
