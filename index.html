@@ -85,7 +85,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 320px;min-height:0}
 .zl{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(255,255,255,.9);color:#141312;font-size:13px;padding:3px 8px;border-radius:5px;white-space:nowrap;pointer-events:none}
 .dl{position:absolute;pointer-events:none;z-index:4}.dl.h{height:0;border-top:1.5px solid var(--acc)}.dl.v{width:0;border-left:1.5px solid var(--acc)}
 .dl span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--acc);color:#fff;font-size:12px;padding:2px 6px;border-radius:4px;white-space:nowrap}
-.stp{display:flex;gap:2px}.stp input{flex:1;text-align:center;padding:0 2px;width:100%;font-size:15px}.row .stp button{min-width:32px;width:32px;padding:0;flex:none;font-size:18px}
+.stp{display:flex;gap:2px}.stp input{flex:1;text-align:center;padding:0 2px;width:100%;font-size:15px}.row .stp button,.stp button{min-width:38px;width:38px;padding:0;flex:none;font-size:18px}
 #zui{right:12px}
 #zl{min-width:48px;text-align:center;font-size:13px;align-self:center}
 #stats{position:absolute;left:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;background:color-mix(in srgb,var(--panel) 90%,transparent);padding:8px 12px;border-radius:10px;z-index:5;pointer-events:none;max-width:calc(100% - 24px)}
@@ -109,8 +109,21 @@ aside p{font-size:13px;color:var(--mute);margin:0 0 8px}
 .chips i{width:14px;height:14px;border-radius:3px;border:1px solid rgba(0,0,0,.25);display:inline-block;flex:none}
 .chips i.tx{width:24px;height:14px;background-size:cover;background-position:center}
 [hidden]{display:none!important}
+details.sec{border-bottom:1px solid var(--line)}details.sec:last-child{border-bottom:0}
+details.sec>summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:46px;font-size:14px;font-weight:600;color:var(--ink);cursor:pointer}
+details.sec>summary::-webkit-details-marker,details.more>summary::-webkit-details-marker{display:none}
+details.sec>summary::before{content:"";width:7px;height:7px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(-45deg);transition:transform .15s;flex:none;margin:0 2px}
+details.sec[open]>summary::before{transform:rotate(45deg)}
+details.sec>summary .sum{margin-left:auto;font-weight:400;font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62%}
+details.sec[open]>summary .sum{display:none}
+details.sec>:last-child{margin-bottom:12px}
+details.more>summary{list-style:none;font-size:13px;color:var(--mute);min-height:34px;display:flex;align-items:center;cursor:pointer}details.more>summary::after{content:" ▾";margin-left:4px}details.more[open]>summary::after{content:" ▴"}
+.mini{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+.mini button,.mini .btn{min-height:34px;padding:0 10px;font-size:13px;flex:none;border-radius:7px}
+.chips .tones{flex-basis:100%;margin:0;padding:6px;border-radius:8px;background:light-dark(#f3f0ea,#2a2724)}
+.row label .stp{min-height:40px}.stp button{min-height:40px}
 #lib{border-top:1px solid var(--line);background:var(--panel);display:flex;gap:12px;align-items:stretch;padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
-#libtools{display:grid;gap:6px;align-content:start;flex:none;width:170px}
+#libtools{display:grid;grid-template-columns:1fr 1fr;gap:5px;align-content:start;flex:none;width:250px}#libtools>button,#libtools>.btn,#libtools>select{width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:34px;padding:0 8px;font-size:13px;border-radius:7px}#libtools>select{grid-column:1/-1;font-size:13px}#libtools small{grid-column:1/-1}
 #libtools small{font-size:12px;color:var(--mute);line-height:1.3}
 #thumbs{display:flex;gap:8px;overflow-x:auto;flex:1;padding-bottom:4px;min-height:112px;align-items:center}
 .th{position:relative;flex:none;height:100px;border-radius:6px;overflow:hidden;touch-action:pan-x;cursor:grab;background:#ccc}
@@ -176,7 +189,7 @@ body.hasbar #stats{display:none}
 .cc .t{display:flex;align-items:center;gap:8px}.cc .t b{flex:1;font-size:15px}.cc .t span{font-size:13px;color:var(--mute)}
 .cc .row{margin:0}
 @media print{body{display:block;height:auto;overflow:visible;background:#fff}body>*:not(#plan){display:none!important}#plan{position:static;display:block!important;background:none;padding:0}#plan .mbox{width:100%;padding:0;max-height:none;overflow:visible}#plan h2,#plan .row,#plan p{display:none}#plImg{border:0;margin:0}}
-@media(max-width:900px){main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 36vh}aside{border-left:0;border-top:1px solid var(--line)}#libtools{width:130px}#libtools small{display:none}h1{font-size:19px}}
+@media(max-width:900px){main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 36vh}aside{border-left:0;border-top:1px solid var(--line)}#libtools{width:210px}#libtools small{display:none}h1{font-size:19px}}
 @media(max-width:640px){#zui #zFit{display:none}.ctl button{padding:0 9px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -190,8 +203,7 @@ body.hasbar #stats{display:none}
   <button id="bUndo" aria-label="Deshacer" title="Deshacer">↶</button>
   <button id="bRedo" aria-label="Rehacer" title="Rehacer">↷</button>
   <button id="bGen">Propuestas</button>
-  <button id="bRand">Aleatorio</button>
-  <button id="bMix">Combinar</button>
+  <button id="bRand" title="En Vestir cambia las fotos; en las demás pestañas, la forma y el número de marcos">Aleatorio</button>
   <button id="bCmp">Comparar</button><button id="bPlan">Plano</button><button id="bEsp" title="Ir a Espacio (distribución de la habitación)">Espacio</button>
   <button id="bExp" class="pri">Exportar</button>
 </header>
@@ -231,38 +243,37 @@ body.hasbar #stats{display:none}
     <div id="toast"></div>
   </div>
   <aside>
-    <nav id="tabs" role="tablist"><button data-tab="pared">Pared</button><button data-tab="comp">Componer</button><button data-tab="marcos">Marcos</button><button data-tab="rev">Revisar</button></nav>
+    <nav id="tabs" role="tablist"><button data-tab="pared">Pared</button><button data-tab="comp">Componer</button><button data-tab="marcos">Vestir</button><button data-tab="rev">Revisar</button></nav>
     <div class="tab" data-tab="pared">
-    <h2>Proyecto</h2>
+    <details class="sec" data-sec="proj" open><summary>Proyecto<span class="sum" id="sumProj"></span></summary>
     <div class="row"><label>Proyecto<select id="pSel"></select></label><label>Nombre<input type="text" id="pName" autocomplete="off"></label></div>
-    <div class="row"><button id="pNew">Nuevo</button><button id="pDup">Duplicar</button><button id="pDel">Borrar</button></div>
-    <div class="row"><button id="pExp">Guardar en archivo</button><button id="pImp">Abrir archivo</button></div>
+    <div class="mini"><button id="pNew">Nuevo</button><button id="pDup">Duplicar</button><button id="pDel">Borrar</button><button id="pExp" title="Copia del proyecto con sus fotos: respaldo o para pasarlo entre el iPad y el Mac">Guardar archivo</button><button id="pImp">Abrir archivo</button></div>
     <input type="file" id="pFile" accept="application/json,.json" hidden>
-    <p>Cada proyecto guarda sus composiciones, pared y escenario; la biblioteca de fotos es común. «Guardar en archivo» crea una copia con las fotos que usa: sirve de respaldo y para pasarlo entre el iPad y el Mac.</p>
+    <p>La biblioteca de fotos es común a todos los proyectos.</p>
+    </details>
 
-    <h2>Escenario y luz</h2>
-    <div class="row"><label>Luz de la habitación<select id="ldir"><option value="l">Ventana a la izquierda</option><option value="t">Luz de techo</option><option value="r">Ventana a la derecha</option></select></label></div>
-    <div class="row"><label class="ck"><input type="checkbox" id="real"> Acabado realista (sombras, bisel, luz en la pared)</label></div>
-    <div class="row"><label>Escena<select id="scn"></select></label></div>
+    <details class="sec" data-sec="scene" open><summary>Escenario y luz<span class="sum" id="sumScene"></span></summary>
+    <div class="row"><label>Escena<select id="scn"></select></label><label>Luz<select id="ldir"><option value="l">Ventana a la izquierda</option><option value="t">Luz de techo</option><option value="r">Ventana a la derecha</option></select></label></div>
+    <div class="row"><label class="ck"><input type="checkbox" id="real"> Acabado realista</label></div>
     <div id="gPhoto">
-      <p>Haz una foto de frente a la pared, arrastra los 4 puntos a sus esquinas y escribe abajo sus medidas reales. Sirve también una zona de medidas conocidas que llegue hasta el suelo.</p>
-      <div class="row"><label class="btn" for="wpCam">Hacer foto</label><label class="btn" for="wpFile">Elegir foto</label></div>
+      <p>Foto de frente a la pared: arrastra los 4 puntos a sus esquinas y escribe sus medidas reales en Pared.</p>
+      <div class="mini"><label class="btn" for="wpCam">Hacer foto</label><label class="btn" for="wpFile">Elegir foto</label><button id="bCalib">Ajustar esquinas</button><button id="bMatch">Igualar luz</button><button id="bNeutral">Tono neutro</button></div>
       <input type="file" id="wpCam" accept="image/*" capture="environment" hidden>
       <input type="file" id="wpFile" accept="image/*" hidden>
-      <div class="row"><button id="bCalib">Ajustar esquinas</button></div>
-      <div class="row"><button id="bMatch">Igualar luz y tono con la foto</button><button id="bNeutral">Tono neutro</button></div>
       <div class="row"><label>Luz sobre los cuadros<input type="range" id="wLight" min="0.5" max="1.3" step="0.02"></label></div>
     </div>
     <div id="gFurn">
       <div class="row"><label>Ancho del mueble (cm)<input type="number" id="mW" min="20" step="1"></label><label>Alto (cm)<input type="number" id="mH" min="20" step="1"></label></div>
       <div class="sw" id="furnSw"></div>
     </div>
+    <div id="gExtra" hidden><p id="extraInfo"></p><div class="mini"><button id="exHide">Ocultar</button></div></div>
     <div id="gRoom">
       <div class="row"><label>Suelo<select id="flr"></select></label></div>
       <div class="row"><label class="ck"><input type="checkbox" id="skirt"> Rodapié</label><label class="ck"><input type="checkbox" id="person"> Persona de 170 cm</label></div>
     </div>
+    </details>
 
-    <h2>Pared</h2>
+    <details class="sec" data-sec="wall" open><summary>Pared<span class="sum" id="sumWall"></span></summary>
     <div class="row">
       <label><span id="lWt">Ancho (cm)</span><input type="number" id="wW" min="20" step="1"></label>
       <label><span id="lHt">Alto (cm)</span><input type="number" id="wH" min="20" step="1"></label>
@@ -272,71 +283,88 @@ body.hasbar #stats{display:none}
       <div class="chips" id="texSt"></div>
       <div class="sw" id="wallSw"></div>
     </div>
+    </details>
 
-    <h2>Zona de trabajo</h2>
+    <details class="sec" data-sec="zone"><summary>Zona de trabajo<span class="sum" id="sumZone"></span></summary>
     <p id="zInfo"></p>
-    <div class="row"><button id="zEdit">Dibujar zona</button><button id="zDel">Quitar zona</button></div>
-    <div class="row"><button id="zFitB">Encajar la composición en la zona</button></div>
+    <div class="mini"><button id="zEdit">Dibujar zona</button><button id="zDel">Quitar zona</button><button id="zFitB">Encajar en la zona</button></div>
     <div class="row"><label class="ck"><input type="checkbox" id="zShow"> Mostrar siempre el contorno</label></div>
-
+    </details>
     </div>
+
     <div class="tab" data-tab="comp">
-    <h2>Composición</h2>
+    <details class="sec" data-sec="comp" open><summary>Composición<span class="sum" id="sumComp"></span></summary>
     <div class="row"><label>Nombre<input type="text" id="cName" autocomplete="off"></label></div>
-    <div class="row"><button id="bNew">Nueva</button><button id="bDup">Duplicar</button><button id="bDel">Borrar</button></div>
+    <div class="mini"><button id="bNew">Nueva</button><button id="bDup">Duplicar</button><button id="bDel">Borrar</button></div>
+    </details>
     <div id="selBox"></div>
 
-    <h2>Plantilla</h2>
+    <details class="sec" data-sec="tpl" open><summary>Forma<span class="sum" id="sumTpl"></span></summary>
     <div class="row">
       <label>Tipo<select id="tType"></select></label>
-      <label>Nº de marcos<input type="number" id="tN" min="1" max="24" value="6"></label>
+      <label>Nº de marcos<input type="number" id="tN" min="1" max="24" step="1" value="6"></label>
     </div>
     <div class="row">
       <label>Estilo<select id="tSym"><option value="sym">Simétrica</option><option value="asym">Asimétrica (ancla)</option></select></label>
       <label>Medida exterior<select id="tSize"></select></label>
+    </div>
+    <div class="row">
       <label>Separación (cm)<input type="number" id="tGap" min="0" max="40" step="0.5" value="6"></label>
+      <label>Medidas<select id="tSz"><option value="">Libres</option><option value="std">De tienda</option><option value="inv">Solo mis marcos</option></select></label>
     </div>
-    <div class="row"><label>Medidas<select id="tSz"><option value="">Libres</option><option value="std">De tienda (estándar)</option><option value="inv">Solo mis marcos</option></select></label></div>
-    <div class="row"><button id="tApply" class="pri">Aplicar plantilla</button></div>
-    <p>Mantiene las fotos que ya tienes puestas y rellena con las de la biblioteca.</p>
+    <div class="row"><button id="tApply" class="pri">Aplicar forma</button><button id="tRand" title="Cambia la forma y el número de marcos; mantiene tus fotos">Forma al azar</button></div>
+    <p>Las dos mantienen las fotos que ya tienes puestas y, si faltan, rellenan con la biblioteca.</p>
+    </details>
 
+    <details class="sec" data-sec="guides"><summary>Guías<span class="sum" id="sumGd"></span></summary>
+    <div class="row"><label class="ck"><input type="checkbox" id="gdThirds"> Tercios</label><label class="ck"><input type="checkbox" id="gdGolden"> Proporción áurea</label></div>
+    <div class="row"><label class="ck"><input type="checkbox" id="gdAxis"> Eje y ojos (150 cm)</label><label class="ck"><input type="checkbox" id="gdGrid"> Cuadrícula 5 cm</label></div>
+    <div class="row"><label class="ck"><input type="checkbox" id="gdShape"> Silueta de la forma</label><label class="ck"><input type="checkbox" id="gdWarn"> Marcar problemas</label></div>
+    <div class="row"><label class="ck"><input type="checkbox" id="strict"> Modo estricto</label></div>
+    <p>Las guías atraen los marcos al arrastrar. Verde: alineado; ámbar: casi. El modo estricto recoloca al soltar para que nada quede a 1–4 cm de alinearse.</p>
+    </details>
     </div>
+
     <div class="tab" data-tab="marcos">
-    <h2>Marcos de toda la composición</h2>
+    <details class="sec" data-sec="photos" open><summary>Fotos<span class="sum" id="sumPh"></span></summary>
+    <div class="mini"><button id="phRand" class="pri" title="Cambia las fotos sin mover los marcos">Fotos al azar</button><button id="bHarm">Combinar por criterio…</button><button id="bSmart" title="Paisajes y cielos en los marcos grandes, detalles en los pequeños; equilibra pesos y colores">Repartir con criterio</button></div>
+    <p>Ninguna mueve los marcos. «Combinar» elige por color (parecidos, acento, cálido, frío, blanco y negro) o por contenido (paisajes, personas, ciudad).</p>
+    </details>
+
+    <details class="sec" data-sec="frame" open><summary>Marco<span class="sum" id="sumFr"></span></summary>
     <div class="chips" id="frSt"></div>
-    <div class="chips" id="prSt"></div>
     <div class="row">
       <label>Grosor del marco (cm)<input type="number" id="sB" min="0" max="15" step="0.5"></label>
       <label>Passepartout (cm)<input type="number" id="sM" min="0" max="30" step="0.5"></label>
     </div>
     <div class="chips" id="matSt"></div>
+    <details class="more"><summary>Perfil, sombra y cristal</summary>
+    <div class="chips" id="prSt"></div>
     <div class="row"><label class="ck"><input type="checkbox" id="sSh"> Sombra</label><label class="ck"><input type="checkbox" id="sGl"> Reflejo de cristal</label></div>
+    </details>
+    </details>
 
-    <h2>Mis marcos</h2>
-    <p>Apunta los marcos que tienes o vas a comprar (medida exterior). Las propuestas y plantillas pueden usar solo estos, y los verás como medidas rápidas al tocar un cuadro.</p>
+    <details class="sec" data-sec="inv"><summary>Mis marcos<span class="sum" id="sumInv"></span></summary>
+    <p>Los marcos que tienes o vas a comprar (medida exterior). Las formas y propuestas pueden usar solo estos.</p>
     <div id="invList"></div>
-    <div class="row"><label>Ancho (cm)<input type="number" id="invW" min="5" step="0.5" value="30"></label><label>Alto (cm)<input type="number" id="invH" min="5" step="0.5" value="40"></label><label>Cantidad<input type="number" id="invN" min="1" step="1" value="1"></label></div>
-    <div class="row"><button id="invAdd" class="pri">Añadir</button><button id="invCur">Añadir los de esta composición</button></div>
-
+    <div class="row"><label>Ancho (cm)<input type="number" id="invW" min="5" step="0.5" value="30"></label><label>Alto (cm)<input type="number" id="invH" min="5" step="0.5" value="40"></label></div>
+    <div class="row"><label>Cantidad<input type="number" id="invN" min="1" step="1" value="1"></label><button id="invAdd" class="pri">Añadir</button></div>
+    <div class="mini"><button id="invCur">Añadir los de esta composición</button></div>
+    </details>
     </div>
-    <div class="tab" data-tab="rev">
-    <h2>Guardadas</h2>
-    <div id="savedList" class="slist"></div>
-    <div class="row"><button id="bSave2">Guardar la actual</button><button id="bCmp3" class="pri">Comparar</button></div>
-    <h2>Armonía</h2>
-    <div id="hBox"></div>
-    <div class="row"><button id="bHarm">Combinar fotos (color, paisajes, personas…)</button></div>
-    <p>«Repartir fotos con criterio» pone las fotos sencillas o con espacio (paisajes, cielos) en los marcos grandes y las de detalle en los pequeños, equilibra pesos y reparte los colores.</p>
-    <h2>Llevarlo a la pared</h2>
-    <div class="row"><button id="bPlan2" class="pri">Plano para colgar</button><button id="bCmp2">Comparar composiciones</button></div>
-    <p>El plano indica dónde va cada clavo (desde la pared izquierda y desde el suelo), la medida de cada marco y de cada copia. También descarga las fotos ya recortadas como en la app.</p>
-    <h2>Guías</h2>
-    <div class="row"><label class="ck"><input type="checkbox" id="gdThirds"> Tercios</label><label class="ck"><input type="checkbox" id="gdGolden"> Proporción áurea</label></div>
-    <div class="row"><label class="ck"><input type="checkbox" id="gdAxis"> Eje y ojos (150 cm)</label><label class="ck"><input type="checkbox" id="gdGrid"> Cuadrícula 5 cm</label></div>
-    <div class="row"><label class="ck"><input type="checkbox" id="gdShape"> Silueta de la forma</label><label class="ck"><input type="checkbox" id="gdWarn"> Marcar problemas</label></div>
-    <div class="row"><label class="ck"><input type="checkbox" id="strict"> Modo estricto</label></div>
-    <p>Las guías atraen los marcos al arrastrar. Línea verde: alineado; ámbar: casi alineado. El modo estricto recoloca al soltar para que nada quede a 1–4 cm de alinearse.</p>
 
+    <div class="tab" data-tab="rev">
+    <details class="sec" data-sec="saved" open><summary>Guardadas<span class="sum" id="sumSaved"></span></summary>
+    <div id="savedList" class="slist"></div>
+    <div class="mini"><button id="bSave2">Guardar la actual</button><button id="bCmp3" class="pri">Comparar</button></div>
+    </details>
+    <details class="sec" data-sec="harm" open><summary>Armonía<span class="sum" id="sumHarm"></span></summary>
+    <div id="hBox"></div>
+    </details>
+    <details class="sec" data-sec="hang" open><summary>Llevarlo a la pared</summary>
+    <div class="mini"><button id="bPlan2" class="pri">Plano para colgar</button><button id="bCmp2">Comparar composiciones</button></div>
+    <p>Dónde va cada clavo, la medida de cada marco y de cada copia, y las fotos recortadas para imprimir.</p>
+    </details>
     </div>
   </aside>
 </main>
@@ -344,8 +372,8 @@ body.hasbar #stats{display:none}
   <div id="libtools">
     <label class="btn pri" for="file">Añadir fotos</label>
     <input type="file" id="file" accept="image/*" multiple hidden>
-    <button id="bTags">Tipo de cada foto</button>
-    <button id="bDir">Elegir carpeta</button>
+    <button id="bTags" title="Marcar el tipo de cada foto">Tipo de fotos</button>
+    <button id="bDir">Carpeta</button>
     <button id="bRescan" hidden>Actualizar carpeta</button>
     <input type="file" id="dirIn" webkitdirectory multiple hidden>
     <select id="libSort" aria-label="Filtrar biblioteca">
@@ -599,6 +627,18 @@ const freshCrop=()=>({z:1,cx:.5,cy:.5});
 function bbox(F){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const f of F){x0=Math.min(x0,f.x);y0=Math.min(y0,f.y);x1=Math.max(x1,f.x+f.w);y1=Math.max(y1,f.y+f.h)}return{x:x0,y:y0,w:x1-x0,h:y1-y0}}
 function padOf(f){const st=eff(f);return 2*(bord(st)+(+st.mat||0))}
 const hasFurn=w=>!!(SCN[w.scene]?.w&&w.furnW>0&&w.furnH>0);
+// mueble principal: posición desde la izquierda (si viene de Espacio); si no, centrado
+const fX=w=>w.furnX!=null&&isFinite(+w.furnX)?+w.furnX:(w.w-w.furnW)/2,fC=w=>fX(w)+w.furnW/2;
+// lo demás que hay delante de la pared en Espacio: muebles, ventanas y puertas (x desde la izquierda, z desde el suelo)
+const exList=w=>!w.hideExtra&&Array.isArray(w.extra)?w.extra:[];
+function extraBody(w){let b='';const fs=Math.max(8,Math.min(14,w.w/40));
+  for(const e of exList(w)){const x=+e.x,ww=+e.w,h=+e.h,y=w.h-(+e.z||0)-h;if(!(ww>0&&h>0))continue;
+    if(e.k==='ventana')b+=`<rect x="${x}" y="${y}" width="${ww}" height="${h}" fill="#dcebf3" stroke="#9db9c9" stroke-width="2"/><line x1="${x+ww/2}" y1="${y}" x2="${x+ww/2}" y2="${y+h}" stroke="#9db9c9" stroke-width="1.5"/><rect x="${x-3}" y="${y+h}" width="${ww+6}" height="3" fill="#cfc8bc"/>`;
+    else if(e.k==='puerta'||e.k==='hueco')b+=`<rect x="${x}" y="${y}" width="${ww}" height="${h}" fill="${e.k==='hueco'?'rgba(0,0,0,.10)':'#f7f5f0'}" stroke="#a7a093" stroke-width="2"/>${e.k==='puerta'?`<circle cx="${x+ww-8}" cy="${y+h*.52}" r="2.2" fill="#8a8173"/>`:''}`;
+    else if(e.cat==='plant'){const c=/^#[0-9a-f]{6}$/i.test(e.color||'')?e.color:'#5f7f5c',ph=Math.min(h*.3,40),cx=x+ww/2;b+=`<path d="M${x+ww*.2} ${y+h-ph} L${x+ww*.8} ${y+h-ph} L${x+ww*.72} ${y+h} L${x+ww*.28} ${y+h} Z" fill="#c9b49a"/><ellipse cx="${cx}" cy="${y+(h-ph)/2}" rx="${ww*.55}" ry="${(h-ph)/2}" fill="${c}" fill-opacity=".85"/>`}
+    else if(e.cat==='lamp'){const cx=x+ww/2,sh=Math.min(35,h*.25);b+=`<rect x="${cx-1.5}" y="${y+sh}" width="3" height="${h-sh}" fill="#3a3c3f"/><rect x="${cx-ww*.35}" y="${y+h-3}" width="${ww*.7}" height="3" rx="1" fill="#3a3c3f"/><path d="M${x+ww*.15} ${y+sh} L${x+ww*.85} ${y+sh} L${x+ww*.7} ${y} L${x+ww*.3} ${y} Z" fill="#f4efe6" stroke="#d8cdbd"/>`}
+    else{const c=/^#[0-9a-f]{6}$/i.test(e.color||'')?e.color:'#9b8a6e';b+=`<rect x="${x}" y="${y}" width="${ww}" height="${h}" rx="3" fill="${c}" fill-opacity=".85" stroke="rgba(0,0,0,.25)" stroke-width="1"/>`+(ww>fs*3?`<text x="${x+ww/2}" y="${y+Math.min(h-4,fs*1.4)}" font-size="${fs}" font-family="system-ui,sans-serif" fill="rgba(255,255,255,.9)" text-anchor="middle">${esc(String(e.name||'').split(' ')[0])}</text>`:'')}}
+  return b}
 const isPhoto=()=>C().wall.scene==='photo'&&!!S.walls[C().wall.photo];
 const offOf=f=>(parseInt(f.id,36)%997)/997*80;
 const LSX={l:.7,t:.1,r:-.7};const lsx=()=>LSX[C().wall.ldir]??.1;const realOn=()=>C().wall.real!==false;
@@ -649,7 +689,7 @@ function sceneSvg(w){if(!hasFurn(w))return null;const t=w.scene,W=+w.furnW,H=+w.
     b+=`<path d="M${W*.32} 0 L${W*.32+34} 0 L${W*.32+31} -22 L${W*.32+3} -22 Z" fill="#3a3c3f"/>`+R(W*.32-3,-1.5,40,1.5,.5,'fill="#8b8e92"');
     b+=`<path d="M${lx} 0 L${lx+6} -28 L${lx+20} -38" stroke="#2b2a29" stroke-width="1.4" fill="none"/><path d="M${lx+14} -42 L${lx+29} -33 L${lx+22} -27 Z" fill="#2b2a29"/>`+R(lx-6,-1.5,12,1.5,.5,'fill="#2b2a29"');
     const px=W*.8;b+=`<path d="M${px-6} 0 L${px+6} 0 L${px+7} -12 L${px-7} -12 Z" fill="#c9b49a"/>`;for(let i=0;i<7;i++){const a=-2.4+i*.35;b+=`<ellipse cx="${px+Math.cos(a)*10}" cy="${-14+Math.sin(a)*12}" rx="6" ry="2.2" fill="#5f7f5c" transform="rotate(${a*57} ${px+Math.cos(a)*10} ${-14+Math.sin(a)*12})"/>`}}
-  return{x:(w.w-tw)/2,y:w.h-H-top,w:tw,h:H+top,vb:`0 ${-top} ${tw} ${H+top}`,b}}
+  return{x:fX(w)-(tw-W)/2,y:w.h-H-top,w:tw,h:H+top,vb:`0 ${-top} ${tw} ${H+top}`,b}}
 const PERSON=`<g fill="#000" opacity=".2"><circle cx="25" cy="11" r="10"/><path d="M13 26 Q25 21 37 26 L43 88 L38 90 L35 60 L34 96 L33 168 L26 168 L25 102 L24 168 L17 168 L16 96 L15 60 L12 90 L7 88 Z"/></g>`;
 const personBox=w=>({x:8,y:w.h-170,w:50,h:170});
 function floorCss(t,k){const sh='linear-gradient(rgba(0,0,0,.3),rgba(0,0,0,0) 45%)',pl=(a,b,c,d)=>`repeating-linear-gradient(90deg,${a} 0 ${18*k}px,${d} ${18*k}px ${18.3*k}px,${b} ${18.3*k}px ${36*k}px,${d} ${36*k}px ${36.3*k}px,${c} ${36.3*k}px ${54*k}px,${d} ${54*k}px ${54.3*k}px)`;
@@ -702,7 +742,7 @@ function render(){if(S.busy||!C())return;fit();updHarm();const c=C(),w=c.wall,k=
   else{bg.style.display='none';wl.style.cssText=`left:${S.ox}px;top:${S.oy}px;width:${w.w*k}px;height:${w.h*k}px;background:${wallBg(w,k)};background-blend-mode:multiply`;
     fl.style.cssText=`display:${w.floor==='none'?'none':'block'};left:-30000px;width:60000px;top:${S.oy+w.h*k}px;height:30000px;background:${floorCss(w.floor,k)}`}
   let h='';
-  if(!ph){if(realOn())h+=`<div class="wlt" style="${wallLightCss(w.ldir)}"></div>`;if(w.skirt)h+=`<div class="skirt" style="height:${8*k}px"></div>`;const sc=sceneSvg(w);
+  if(!ph){if(realOn())h+=`<div class="wlt" style="${wallLightCss(w.ldir)}"></div>`;if(w.skirt)h+=`<div class="skirt" style="height:${8*k}px"></div>`;const eb=extraBody(w);if(eb)h+=`<svg class="furn" style="left:0;top:0;width:${w.w*k}px;height:${w.h*k}px" viewBox="0 0 ${w.w} ${w.h}">${eb}</svg>`;const sc=sceneSvg(w);
     if(sc)h+=`<svg class="furn" style="left:${sc.x*k}px;top:${sc.y*k}px;width:${sc.w*k}px;height:${sc.h*k}px" viewBox="${sc.vb}" preserveAspectRatio="none">${sc.b}</svg>`;
     if(w.person){const pb=personBox(w);h+=`<svg class="furn" style="left:${pb.x*k}px;top:${pb.y*k}px;width:${pb.w*k}px;height:${pb.h*k}px" viewBox="0 0 50 170">${PERSON}</svg>`}}
   wl.innerHTML=h+guidesHtml(w,k)+c.frames.map(frameHtml).join('')+zoneHtml(w,k)+'<div id="gd"></div>';renderCalib();$('stage').classList.toggle('crop',S.mode==='crop');stats();syncActs()}
@@ -749,7 +789,7 @@ function syncPanel(){const c=C(),w=c.wall,st=c.style,ph=w.scene==='photo';syncPr
   $('sSh').checked=!!st.shadow;$('sGl').checked=!!st.glass;$('skirt').checked=!!w.skirt;$('person').checked=!!w.person;$('zShow').checked=!!w.showZone;
   $('scn').innerHTML=Object.entries(SCN).map(([k,v])=>`<option value="${k}"${k===w.scene?' selected':''}>${v.n}</option>`).join('');
   $('flr').innerHTML=Object.entries(FLOORS).map(([k,v])=>`<option value="${k}"${k===w.floor?' selected':''}>${v}</option>`).join('');
-  $('gPhoto').hidden=!ph;$('gFurn').hidden=!SCN[w.scene]?.w;$('gRoom').hidden=ph;$('gWall').hidden=ph;
+  $('gPhoto').hidden=!ph;{const ex=Array.isArray(w.extra)?w.extra:[];$('gExtra').hidden=ph||!ex.length;if(ex.length){const nm=ex.map(e=>e.k==='mueble'?String(e.name||'mueble'):{ventana:'ventana',puerta:'puerta',hueco:'hueco'}[e.k]).map(t=>t.toLowerCase());$('extraInfo').textContent=`También delante de esta pared en Espacio: ${[...new Set(nm)].join(', ')}.`;$('exHide').textContent=w.hideExtra?'Mostrar':'Ocultar';$('exHide').classList.toggle('on',!!w.hideExtra)}}$('gFurn').hidden=!SCN[w.scene]?.w;$('gRoom').hidden=ph;$('gWall').hidden=ph;
   $('bCalib').textContent=S.calib?'Listo':'Ajustar esquinas';$('bCalib').classList.toggle('pri',S.calib);$('bCalib').disabled=!isPhoto();
   $('lWt').textContent=ph?'Ancho de la zona marcada (cm)':'Ancho (cm)';$('lHt').textContent=ph?'Alto de la zona (cm)':'Alto (cm)';
   $('furnSw').innerHTML=FURN_C.map(v=>`<button data-fc="${v}" style="background:${v}" class="${v===w.furnColor?'on':''}" aria-label="Color ${v}"></button>`).join('');
@@ -762,8 +802,13 @@ function syncPanel(){const c=C(),w=c.wall,st=c.style,ph=w.scene==='photo';syncPr
   else $('zInfo').textContent='Dibuja en la pared el recuadro donde quieres los cuadros. Plantillas y aleatorio se colocan dentro.';
   const nf=S.comps.filter(x=>x.fav).length;$('bCmp').textContent=nf?`Comparar (${nf})`:'Comparar';renderSaved();
   $('ldir').value=w.ldir||'l';$('real').checked=w.real!==false;$('bNeutral').disabled=!w.tint;$('bMatch').disabled=!isPhoto();renderInv();
-  $('bUndo').disabled=!S.undo.length;$('bRedo').disabled=!S.redo.length;syncSel();syncActs()}
-function matChips(cur,a){return Object.entries(MATL).map(([k,v])=>`<button data-${a}="${k}" class="${k===cur?'on':''}">${k==='none'?'':`<i class="tx" style="background-image:url(${TEX[k]?.hu||''})"></i>`}${v.n}</button>`).join('')}
+  $('bUndo').disabled=!S.undo.length;$('bRedo').disabled=!S.redo.length;syncSel();syncActs();updSums()}
+// Marcos agrupados: blanco, negro, madera (6 tonos), sin marco y metal; los tonos salen al elegir la familia
+const WOODS=[['oakw','Blanqueado'],['pine','Pino'],['oak','Roble'],['teak','Teca'],['walnut','Nogal'],['ash','Oscuro']],METALS=[['gold','Oro'],['silver','Plata'],['alu','Aluminio'],['brass','Latón']];
+const famOf=k=>WOODS.some(w=>w[0]===k)?'wood':METALS.some(w=>w[0]===k)?'metal':k;
+function matChips(cur,a){const fam=famOf(cur),sw=k=>`<i class="tx" style="background-image:url(${TEX[k]?.hu||''})"></i>`,b=(k,n,on,ico)=>`<button data-${a}="${k}" class="${on?'on':''}">${ico??sw(k)}${n}</button>`;
+  let h=b('white','Blanco',cur==='white')+b('black','Negro',cur==='black')+b(fam==='wood'?cur:(S.lastWood||'oak'),'Madera',fam==='wood',sw(fam==='wood'?cur:'oak'))+b('none','Sin marco',cur==='none','')+b(fam==='metal'?cur:'alu','Metal',fam==='metal',sw(fam==='metal'?cur:'gold'));
+  const tones=fam==='wood'?WOODS:fam==='metal'?METALS:null;if(tones)h+=`<div class="chips tones">${tones.map(([k,n])=>b(k,n,k===cur)).join('')}</div>`;return h}
 function profChips(cur,a){return Object.entries(PROF).map(([k,v])=>`<button data-${a}="${k}" class="${k===cur?'on':''}">${v.n}</button>`).join('')}
 const num=v=>String(Math.round(v*10)/10);
 const stp=(id,label,val,step)=>`<label>${label}<span class="stp"><button data-st="${id}" data-s="-${step}" aria-label="Menos">−</button><input type="number" id="${id}" step="${step}" value="${num(val)}"><button data-st="${id}" data-s="${step}" aria-label="Más">+</button></span></label>`;
@@ -787,7 +832,7 @@ function syncSel(){const F=selFrames(),box=$('selBox'),key=S.sel.join();if(key&&
   <div class="row"><button data-a="rot">Girar</button><button data-a="dup">Duplicar</button></div>
   <div class="row"><button data-a="del" class="warn">${one?'Quitar marco':'Quitar '+F.length+' marcos'}</button></div>
   <h2>Marco ${one?'de este cuadro':'de los seleccionados'}${own?'':' (igual que el resto)'}</h2>
-  <div class="chips">${matChips(f.st?.frame||'','ff')}</div>
+  <div class="chips">${matChips(f.st?.frame||eff(f).frame,'ff')}</div>
   <div class="chips">${profChips(f.st?.profile||'','fp')}</div>
   <div class="chips">${MATS.map(([c,n])=>`<button data-fmc="${c}" class="${f.st?.matColor===c?'on':''}"><i style="background:${c}"></i>${n}</button>`).join('')}</div>
   <div class="row"><button data-a="same"${own?'':' disabled'}>Igual que el resto</button><button data-a="all"${own?'':' disabled'}>Usar en todos</button></div>`}
@@ -799,10 +844,10 @@ function applyField(id,v){if(isNaN(v))return;for(const f of selFrames()){const p
 
 /* ---------- zona y plantillas ---------- */
 function defaultZone(w){const fu=hasFurn(w)&&!isPhoto();let zw=fu?Math.min(w.furnW*.9,w.w*.8):w.w*.5,zh=Math.min(100,w.h*.4);const bottom=fu?w.h-w.furnH-20:w.h-w.center+zh/2;
-  if(bottom-zh<10)zh=Math.max(20,bottom-10);return{x:r05((w.w-zw)/2),y:r05(bottom-zh),w:r05(zw),h:r05(zh)}}
+  if(bottom-zh<10)zh=Math.max(20,bottom-10);return{x:r05(fu?clamp(fC(w)-zw/2,0,Math.max(0,w.w-zw)):(w.w-zw)/2),y:r05(bottom-zh),w:r05(zw),h:r05(zh)}}
 function place(F){const w=C().wall,b=bbox(F),z=w.zone,fu=!isPhoto()&&hasFurn(w);let sc,left,top;
   if(z){sc=Math.min(1,z.w/b.w,z.h/b.h);left=z.x+(z.w-b.w*sc)/2;top=z.y+(z.h-b.h*sc)/2}
-  else{const avH=fu?w.h-w.furnH-20-50:w.h-100;sc=Math.min(1,(fu?Math.min(w.w*.88,w.furnW*.85):w.w*.88)/b.w,Math.max(40,avH)/b.h);const bh=b.h*sc;top=fu?w.h-w.furnH-20-bh:w.h-w.center-bh/2;top=Math.max(Math.min(8,(w.h-bh)/2),top);left=(w.w-b.w*sc)/2}
+  else{const avH=fu?w.h-w.furnH-20-50:w.h-100;sc=Math.min(1,(fu?Math.min(w.w*.88,w.furnW*.85):w.w*.88)/b.w,Math.max(40,avH)/b.h);const bh=b.h*sc;top=fu?w.h-w.furnH-20-bh:w.h-w.center-bh/2;top=Math.max(Math.min(8,(w.h-bh)/2),top);left=fu?clamp(fC(w)-b.w*sc/2,0,Math.max(0,w.w-b.w*sc)):(w.w-b.w*sc)/2}
   for(const f of F){f.x=r05(left+(f.x-b.x)*sc);f.y=r05(top+(f.y-b.y)*sc);f.w=Math.floor(f.w*sc*2)/2;f.h=Math.floor(f.h*sc*2)/2}}
 function fitZone(F){const z=C().wall.zone;if(!z||!F.length)return;const b=bbox(F),sc=Math.min(z.w/b.w,z.h/b.h);
   for(const f of F){f.x=r05(z.x+(z.w-b.w*sc)/2+(f.x-b.x)*sc);f.y=r05(z.y+(z.h-b.h*sc)/2+(f.y-b.y)*sc);f.w=Math.floor(f.w*sc*2)/2;f.h=Math.floor(f.h*sc*2)/2;clampCrop(f)}}
@@ -903,7 +948,7 @@ function updHarm(){const c=C(),h=harmonyOf(c.frames,c.shape);S.harm=h;S.hw=new S
   a.innerHTML=`Armonía <b style="color:${col}">${h.score}</b>`;
   box.innerHTML=`<div class="hs"><b style="color:${col}">${h.score}</b><span>${lab}</span><i><i style="width:${h.score}%;background:${col}"></i></i></div>`+
     (h.iss.length?h.iss.map((x,i)=>`<div class="hi s${x.sev}"><span><em>${x.cat}</em>${esc(x.msg)}</span>${x.fix?`<button data-fix="${i}">Arreglar</button>`:''}</div>`).join('')+(h.iss.some(x=>x.fix)?'<div class="row"><button id="hAll" class="pri">Arreglar todo</button></div>':'')
-    :'<p>Todo en orden: alineaciones, separaciones, equilibrio, escala, altura, color y fotos.</p>')+'<div class="row"><button id="hSmart">Repartir fotos con criterio</button></div>'}
+    :'<p>Todo en orden: alineaciones, separaciones, equilibrio, escala, altura, color y fotos.</p>')}
 function fixAll(){const tried=new Set();for(let k=0;k<10;k++){const c=C(),h=harmonyOf(c.frames,c.shape),it=h.iss.find(x=>x.fix&&!tried.has(x.msg.replace(/[\d,]+/g,'#')));if(!it)break;tried.add(it.msg.replace(/[\d,]+/g,'#'));it.fix(C().frames)}fixNear(C().frames);C().frames.forEach(clampCrop)}
 
 /* ---------- guías ---------- */
@@ -937,7 +982,7 @@ function photoPick(mode,n){const P=S.photos;if(mode==='color'){const seed=pick(P
   return shuffle(P).slice(0,n).map(p=>p.id)}
 async function drawProp(cv,F){const w=C().wall,x=cv.getContext('2d'),W=cv.width,H=cv.height,b=bbox(F),pd=Math.max(25,Math.max(b.w,b.h)*.3),R={x:b.x-pd,y:b.y-pd,w:b.w+2*pd,h:b.h+2*pd},s=Math.min(W/R.w,H/R.h),ox=(W-R.w*s)/2-R.x*s,oy=(H-R.h*s)/2-R.y*s;
   x.fillStyle=isPhoto()?'#e4dfd6':w.color;x.fillRect(0,0,W,H);
-  if(!isPhoto()&&hasFurn(w)){x.fillStyle=w.furnColor;x.fillRect(ox+(w.w-w.furnW)/2*s,oy+(w.h-w.furnH)*s,w.furnW*s,w.furnH*s)}
+  if(!isPhoto()&&hasFurn(w)){x.fillStyle=w.furnColor;x.fillRect(ox+fX(w)*s,oy+(w.h-w.furnH)*s,w.furnW*s,w.furnH*s)}
   if(w.zone){x.setLineDash([5,4]);x.strokeStyle='rgba(200,55,30,.6)';x.lineWidth=1.5;x.strokeRect(ox+w.zone.x*s,oy+w.zone.y*s,w.zone.w*s,w.zone.h*s);x.setLineDash([])}
   for(const f of F){const e=eff(f),bd=bord(e),m=+e.mat||0;x.fillStyle='rgba(0,0,0,.25)';x.fillRect(ox+f.x*s+1,oy+f.y*s+2,f.w*s,f.h*s);
     x.fillStyle=e.frame==='none'?'#999':MATL[e.frame].c[0];x.fillRect(ox+f.x*s,oy+f.y*s,f.w*s,f.h*s);if(m){x.fillStyle=e.matColor;x.fillRect(ox+(f.x+bd)*s,oy+(f.y+bd)*s,(f.w-2*bd)*s,(f.h-2*bd)*s)}
@@ -1051,8 +1096,11 @@ function harmonyOf(F,shape){const w=C().wall,iss=[],add=(sev,msg,fix,fr,cat)=>is
   if(mixed&&n>=3&&cl.length>=3&&!SHAPED.has(shape)&&!['diamond','cross'].includes(shape)&&ar[0]<ar[1]*1.3)add(1,'Ninguna pieza destaca: una protagonista ayuda a ordenar',fixHero);
   if(mixed&&n>=4&&!SHAPED.has(shape)&&coverage(F,b)<(shape==='salon'?.4:.55))add(1,'El contorno exterior es irregular',fixEnvelope);
   if(furn){const r=b.w/w.furnW,sUp=Math.min(.7*w.furnW/b.w,(w.h-w.furnH-20-50)/b.h);if(r<.5)add(2,`Pequeña para el mueble: ${pct(r)} de su ancho (ideal 66–75%)`,sUp>1.05?F2=>{scaleAll(F2,sUp);const bb=bbox(F2);shiftAll(F2,0,w.h-w.furnH-20-(bb.y+bb.h))}:null);else if(r>1.02)add(2,`Más ancha que el mueble (${pct(r)})`,F2=>scaleAll(F2,.75*w.furnW/bbox(F2).w));
+    if(w.furnX!=null){const dc=(b.x+b.w/2)-fC(w);if(Math.abs(dc)>Math.max(4,w.furnW*.08))add(2,`Descentrada ${fmt(Math.abs(dc))} cm respecto al mueble`,F2=>{const bb=bbox(F2);shiftAll(F2,fC(w)-(bb.x+bb.w/2),0)})}
     const d=w.h-w.furnH-(b.y+b.h);if(d<12||d>35)add(d<0?3:2,`${d<0?'Se mete en el mueble':`Queda a ${fmt(d)} cm del mueble`} (ideal 15–25 cm)`,F2=>{const bb=bbox(F2);shiftAll(F2,0,w.h-w.furnH-20-(bb.y+bb.h))})}
   else if(!z){const cy=w.h-(b.y+b.h/2);if((cy<140||cy>160)&&b.h<w.h*.6)add(1,`Centro a ${fmt(cy)} cm del suelo (ideal 145–155)`,F2=>{const bb=bbox(F2);shiftAll(F2,0,(w.h-150)-(bb.y+bb.h/2))})}
+  if(!isPhoto())for(const e of exList(w)){const ex=+e.x,ew=+e.w,eh=+e.h,ey=w.h-(+e.z||0)-eh,hit=F.filter(f=>f.x<ex+ew&&f.x+f.w>ex&&f.y<ey+eh&&f.y+f.h>ey);
+    if(hit.length)add(e.k==='mueble'?2:3,`${hit.length>1?hit.length+' cuadros tapan':'Un cuadro tapa'} ${e.k==='ventana'?'la ventana':e.k==='puerta'?'la puerta':e.k==='hueco'?'el hueco':esc(String(e.name||'un mueble')).toLowerCase()}`,null,hit)}
   if(!isPhoto()&&w.h>=200&&b.y<45&&b.y>=-.5)add(1,`A ${fmt(b.y)} cm del techo (deja unos 50 cm)`,F2=>{const bb=bbox(F2),bot=bb.y+bb.h,s=Math.min(1,(bot-50)/bb.h);if(s<1)scaleAll(F2,s);const b2=bbox(F2);shiftAll(F2,0,50-b2.y>0&&!furn?50-b2.y:0)});
   if(!z&&!isPhoto()&&w.w>=200){const m=Math.min(b.x,w.w-b.x-b.w);if(m<35&&m>=-.5)add(1,`A ${fmt(m)} cm de una pared lateral (deja 40–50 cm)`,F2=>{const bb=bbox(F2);if(bb.w>w.w-90)scaleAll(F2,(w.w-90)/bb.w);const b2=bbox(F2);shiftAll(F2,(w.w-b2.w)/2-b2.x,0)})}
   if(z&&b.w<z.w*.6&&b.h<z.h*.6)add(1,'Ocupa poco de la zona de trabajo',F2=>fitZone(F2));
@@ -1104,6 +1152,20 @@ function randomComp(){const P=S.photos;if(!P.length)return toast('Añade fotos p
   for(let t=0;t<14;t++){if(P.length<2){cands.push(makeCand('split',pick([2,3,3,4]),'sym',false,[pick(P).id]));continue}
     const style=Math.random()<.6?'asym':'sym';let type=pick(types);if(style==='asym'&&type==='grid')type='envelope';const n=pickN(type,P);cands.push(makeCand(type,n,style,undefined,shuffle(P).slice(0,n).map(p=>p.id)))}
   cands.sort((a,b)=>b.score-a.score);const ch=pick(cands.slice(0,3)),c=C();c.frames=ch.F;c.shape=ch.type;c.sil=ch.sil;S.sel=[];after();toast(`${ch.style==='asym'?'Asimétrica · ':''}${TYPES[ch.type][0]} · ${ch.n} marcos · armonía ${ch.score}`)}
+// Aleatorio en Componer: cambia forma y número de marcos, mantiene las fotos puestas (y rellena con la biblioteca si faltan)
+function randomLayout(){const P=S.photos,c=C();if(!P.length)return toast('Añade fotos primero');const cur=[...new Set(c.frames.map(f=>f.photo).filter(id=>S.byId[id]))];
+  if(!cur.length)return randomComp();mark();const extra=shuffle(P.filter(p=>!cur.includes(p.id))).map(p=>p.id),cands=[],types=Object.keys(TYPES).filter(t=>t!=='split'&&t!==c.shape);
+  if(c.shape==='split'&&cur.length===1){const n=pick([2,3,3,4].filter(x=>x!==c.frames.length));cands.push(makeCand('split',n,'sym',false,cur))}
+  else for(let t=0;t<14;t++){const style=Math.random()<.6?'asym':'sym';let type=pick(types);if(style==='asym'&&type==='grid')type='envelope';
+    let n=pickN(type,P);if(Math.random()<.5)n=clamp(cur.length+pick([-1,0,0,1]),2,Math.max(2,n));if(n===c.frames.length&&type===c.shape)continue;
+    cands.push(makeCand(type,n,style,undefined,[...cur,...extra].slice(0,n)))}
+  if(!cands.length)return;cands.sort((a,b)=>b.score-a.score);const ch=pick(cands.slice(0,3));c.frames=ch.F;c.shape=ch.type;c.sil=ch.sil;S.sel=[];after();
+  const kept=ch.F.filter(f=>cur.includes(f.photo)).length;toast(`${ch.style==='asym'?'Asimétrica · ':''}${TYPES[ch.type][0]} · ${ch.n} marcos · ${kept===cur.length?'mismas fotos':kept+' de tus fotos'} · armonía ${ch.score}`)}
+// Aleatorio en Vestir: cambia las fotos sin mover los marcos
+function randomPhotos(){const P=S.photos,c=C(),F=c.frames;if(!P.length)return toast('Añade fotos primero');if(!F.length)return toast('No hay marcos: crea una forma en Componer');mark();
+  if(c.shape==='split'){const cur=F[0]?.photo,o=P.filter(p=>p.id!==cur);splitAcross(F,pick(o.length?o:P).id)}
+  else{let ids=shuffle(P).map(p=>p.id);while(ids.length<F.length)ids=ids.concat(shuffle(P).map(p=>p.id));assignBest(F,ids.slice(0,Math.max(F.length,Math.min(ids.length,F.length*2))))}
+  F.forEach(clampCrop);after();toast('Fotos cambiadas; los marcos siguen en su sitio')}
 function describe(o){const F=o.F,b=bbox(F),cl=sizeClusters(F,3).sort((a,c)=>c.mx*c.mn-a.mx*a.mn),parts=[];
   if(cl.length>1){const nm=cl.length===2?[['grande','grandes'],['pequeña','pequeñas']]:[['grande','grandes'],['mediana','medianas'],['pequeña','pequeñas']];parts.push(cl.slice(0,3).map((c,i)=>`${c.F.length} ${nm[Math.min(i,nm.length-1)][c.F.length>1?1:0]}`).join(' + '))}
   else parts.push('mismo tamaño');
@@ -1254,6 +1316,7 @@ async function flatCanvas(px,Rg,withWall){const c=C(),w=c.wall,cv=mk(Math.max(1,
       const v=x.createLinearGradient(0,0,0,H2);v.addColorStop(0,'rgba(0,0,0,.03)');v.addColorStop(.3,'rgba(0,0,0,0)');v.addColorStop(.72,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.07)');x.fillStyle=v;x.fillRect(0,0,W2,H2);x.restore()}
     if(w.skirt){const g=x.createLinearGradient(0,(w.h-8)*px,0,w.h*px);g.addColorStop(0,'#fbfaf7');g.addColorStop(1,'#e6e2da');x.fillStyle=g;x.fillRect(0,(w.h-8)*px,w.w*px,8*px);x.fillStyle='rgba(0,0,0,.14)';x.fillRect(0,(w.h-8)*px,w.w*px,Math.max(1,px*.15))}
     const svg=(bx,body,vb)=>`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(bx.w*px)}" height="${Math.round(bx.h*px)}" viewBox="${vb}" preserveAspectRatio="none">${body}</svg>`;
+    const eb=extraBody(w);if(eb){const img=await loadImg('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg({w:w.w,h:w.h},eb,`0 0 ${w.w} ${w.h}`)));x.drawImage(img,0,0,w.w*px,w.h*px)}
     const sc=sceneSvg(w);if(sc){const img=await loadImg('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg(sc,sc.b,sc.vb)));x.drawImage(img,sc.x*px,sc.y*px,sc.w*px,sc.h*px)}
     if(w.person){const pb=personBox(w),img=await loadImg('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg(pb,PERSON,'0 0 50 170')));x.drawImage(img,pb.x*px,pb.y*px,pb.w*px,pb.h*px)}}
   for(const f of c.frames)await drawFrame(x,f,eff(f),px);return cv}
@@ -1290,7 +1353,7 @@ $('zFit').onclick=()=>fitView(true);
 $('zBig').onclick=()=>setFocus(!document.body.classList.contains('focus'));
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('focus'))setFocus(false)});
 $('bUndo').onclick=undo;$('bRedo').onclick=redo;
-$('bRand').onclick=randomComp;$('bHarm').onclick=harmony;$('bExp').onclick=()=>exportImg().catch(()=>toast('No se pudo exportar'));
+$('bRand').onclick=()=>S.tab==='marcos'?randomPhotos():randomLayout();$('tRand').onclick=randomLayout;$('phRand').onclick=randomPhotos;$('bExp').onclick=()=>exportImg().catch(()=>toast('No se pudo exportar'));
 let dlc=null;try{window.claude?.use?.('downloads')?.then(d=>{dlc=d}).catch(()=>{})}catch(e){}
 $('ovDl').onclick=()=>saveBlob(dataToBlob(S.expUrl),S.expName).catch(()=>toast('Descarga cancelada o no disponible: mantén pulsada la imagen'));
 $('ovClose').onclick=()=>$('ov').classList.remove('on');
@@ -1313,6 +1376,33 @@ $('cName').addEventListener('input',e=>{C().name=e.target.value;save();const o=$
 let fsnap=null;const side=document.querySelector('aside');
 side.addEventListener('focusin',()=>{fsnap=JSON.stringify(C())});
 side.addEventListener('change',e=>{if(e.target.matches('input[type=number],input[type=color],input[type=range]')&&fsnap&&fsnap!==JSON.stringify(C())){S.undo.push(fsnap);S.redo=[];$('bUndo').disabled=false}fsnap=JSON.stringify(C())});
+/* ---------- botones + y − en los números, y paneles plegables ---------- */
+function addSteppers(root){root.querySelectorAll('input[type=number]').forEach(el=>{if(el.closest('.stp'))return;const sp=document.createElement('span');sp.className='stp';el.replaceWith(sp);
+  const mb=(d,t)=>{const b=document.createElement('button');b.type='button';b.dataset.sp=d;b.textContent=t;b.setAttribute('aria-label',d>0?'Más':'Menos');return b};sp.append(mb(-1,'−'),el,mb(1,'+'))})}
+function bump(b,mul){const el=b.parentNode.querySelector('input');if(!el)return;const st=parseFloat(el.step)||1,mn=el.min!==''?parseFloat(el.min):-Infinity,mx=el.max!==''?parseFloat(el.max):Infinity;
+  if(el.closest('aside'))fsnap=fsnap||JSON.stringify(C());let v=(parseFloat(el.value)||0)+(+b.dataset.sp)*st*(mul||1);v=Math.round(v/st)*st;v=Math.min(mx,Math.max(mn,v));el.value=num(v);
+  el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))}
+{let tm=null,iv=null,n=0,held=false;const stop=()=>{clearTimeout(tm);clearInterval(iv);tm=iv=null};
+  document.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-sp]');if(!b)return;held=false;n=0;stop();if(b.closest('aside'))fsnap=JSON.stringify(C());
+    tm=setTimeout(()=>{held=true;iv=setInterval(()=>{n++;bump(b,n>25?10:n>10?5:1)},90)},420)});
+  for(const t of['pointerup','pointercancel','pointerleave'])document.addEventListener(t,stop);
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-sp]');if(!b)return;if(held){held=false;return}if(b.closest('aside'))fsnap=JSON.stringify(C());bump(b)})}
+addSteppers(document.querySelector('aside'));addSteppers($('plan'));
+const FOLD=(()=>{try{return JSON.parse(localStorage.getItem('wp.fold')||'{}')}catch(e){return{}}})(),NOFOLD=new Set(['photos','saved','harm','hang','comp']);
+const saveFold=()=>{try{localStorage.setItem('wp.fold',JSON.stringify(FOLD))}catch(e){}};
+document.querySelectorAll('details.sec').forEach(d=>{const k=d.dataset.sec;if(k in FOLD)d.open=FOLD[k];d.addEventListener('toggle',()=>{FOLD[k]=d.open;saveFold()})});
+// lo que se ha ajustado en una pestaña se pliega al salir de ella (queda el resumen en la cabecera)
+const touch=e=>{const d=e.target.closest('details.sec');if(d&&!NOFOLD.has(d.dataset.sec))d.dataset.touched='1'};
+side.addEventListener('change',touch);side.addEventListener('click',e=>{if(e.target.closest('.chips button,.sw button,[data-sp]'))touch(e)});
+function foldTouched(){document.querySelectorAll('details.sec[data-touched]').forEach(d=>{delete d.dataset.touched;d.open=false})}
+function updSums(){const c=C(),w=c.wall,st=c.style,t=(id,v)=>{const el=$(id);if(el)el.textContent=v};try{
+  t('sumProj',$('pName').value||'');t('sumScene',(SCN[w.scene]?.n||'')+(hasFurn(w)&&!isPhoto()?` · ${fmt(w.furnW)} × ${fmt(w.furnH)}`:'')+(w.extra?.length&&!w.hideExtra?` · +${w.extra.length}`:''));
+  t('sumWall',`${fmt(w.w)} × ${fmt(w.h)} cm`);t('sumZone',w.zone?`${fmt(w.zone.w)} × ${fmt(w.zone.h)} cm`:'Sin zona');t('sumComp',c.name);
+  t('sumTpl',`${c.frames.length} marcos${c.shape&&TYPES[c.shape]?' · '+TYPES[c.shape][0]:''}`);
+  const g=['gdThirds','gdGolden','gdAxis','gdGrid','gdShape','gdWarn'].filter(id=>$(id).checked).length;t('sumGd',g?`${g} activas`:'Ninguna');
+  t('sumPh',`${new Set(c.frames.map(f=>f.photo).filter(Boolean)).size} fotos puestas`);
+  t('sumFr',(MATL[st.frame]?.n||'')+(st.frame!=='none'?` · ${fmt(+st.border||0)} cm`:'')+(+st.mat?` · passe ${fmt(+st.mat)} cm`:''));
+  t('sumInv',invTotal()?`${invTotal()} marcos`:'Ninguno');t('sumSaved',`${S.comps.filter(x=>x.fav).length}`)}catch(e){}}
 const WB={wW:'w',wH:'h',wC:'center',mW:'furnW',mH:'furnH'};
 for(const id in WB)$(id).addEventListener('input',e=>{const v=parseFloat(e.target.value);if(isNaN(v))return;C().wall[WB[id]]=Math.max(id==='wC'?0:20,v);save();render()});
 for(const[id,k]of[['sB','border'],['sM','mat']])$(id).addEventListener('input',e=>{const v=parseFloat(e.target.value);if(isNaN(v))return;C().style[k]=Math.max(0,v);C().frames.forEach(clampCrop);save();render()});
@@ -1320,23 +1410,24 @@ $('wLight').addEventListener('input',e=>{C().wall.light=+e.target.value;save();$
 const tog=(id,fn)=>$(id).onchange=e=>{mark();fn(e.target.checked);after()};
 tog('sSh',v=>C().style.shadow=v);tog('sGl',v=>C().style.glass=v);tog('skirt',v=>C().wall.skirt=v);tog('person',v=>C().wall.person=v);
 $('flr').onchange=e=>{mark();C().wall.floor=e.target.value;after()};
-$('scn').onchange=e=>{mark();const w=C().wall,t=e.target.value,d=SCN[t];w.scene=t;S.calib=false;if(d.w){w.furnW=d.w;w.furnH=d.h;w.furnColor=d.c}
+$('scn').onchange=e=>{mark();const w=C().wall,t=e.target.value,d=SCN[t];w.scene=t;S.calib=false;if(d.w){w.furnW=d.w;w.furnH=d.h;w.furnColor=d.c;delete w.furnX;delete w.furnName}
   if(hasFurn(w)&&C().frames.length){const b=bbox(C().frames),lim=w.h-w.furnH-20;if(b.y+b.h>lim){const dy=Math.max(lim-(b.y+b.h),-b.y+2);C().frames.forEach(f=>f.y=r05(f.y+dy))}}
   if(t==='photo'&&!S.walls[w.photo]){const last=Object.values(S.walls).sort((a,b)=>b.added-a.added)[0];if(last){w.photo=last.id;w.quad=w.quad||[[.2,.2],[.8,.2],[.8,.8],[.2,.8]]}else toast('Haz o elige una foto de tu pared')}
   fitView();after()};
 for(const id of['wpCam','wpFile'])$(id).onchange=e=>{wallPhoto(e.target.files[0]);e.target.value=''};
 $('bCalib').onclick=()=>{S.calib=!S.calib;if(!S.calib&&isPhoto()&&!C().wall.tint)matchLight();if(S.calib)toast('Arrastra los 4 puntos a las esquinas. Pellizca para ampliar');render();syncPanel()};
+$('exHide').onclick=()=>{mark();const w=C().wall;w.hideExtra=!w.hideExtra;after()};
 $('furnSw').addEventListener('click',e=>{const b=e.target.closest('[data-fc]');if(!b)return;mark();C().wall.furnColor=b.dataset.fc;after()});
 $('texSt').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;mark();C().wall.tex=b.dataset.t;after()});
 $('wallSw').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;mark();C().wall.color=b.dataset.c;after()});
 $('wallSw').addEventListener('input',e=>{if(e.target.id==='wColor'){C().wall.color=e.target.value;save();render()}});
-$('frSt').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;mark();C().style.frame=b.dataset.f;C().frames.forEach(clampCrop);after()});
+$('frSt').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;if(famOf(b.dataset.f)==='wood')S.lastWood=b.dataset.f;mark();C().style.frame=b.dataset.f;C().frames.forEach(clampCrop);after()});
 $('prSt').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;mark();C().style.profile=b.dataset.p;after()});
 $('matSt').addEventListener('click',e=>{const b=e.target.closest('[data-mc]');if(!b)return;mark();C().style.matColor=b.dataset.mc;if(!(+C().style.mat))C().style.mat=4;after()});
 $('tSize').innerHTML=SIZES.map(([a,b],i)=>`<option value="${i}"${a===30&&b===40?' selected':''}>${a} × ${b} cm</option>`+(a===b?'':`<option value="${i}h">${b} × ${a} cm</option>`)).join('');
 $('tType').onchange=e=>{if(e.target.value==='split')$('tN').value=3};
 $('tApply').onclick=()=>{const v=$('tSize').value,s=SIZES[parseInt(v)],size=v.endsWith('h')?[s[1],s[0]]:[...s],n=clamp(parseInt($('tN').value)||1,1,24),type=$('tType').value;
-  if(type==='split'&&!S.photos.length)return toast('Añade una foto primero');const szm=$('tSz').value;let nn=n;if(szm==='inv'){const t=invTotal();if(!t)return toast('Apunta tus marcos en la pestaña Marcos');if(n>t){nn=t;toast(`Solo tienes ${t} marcos apuntados: uso ${t}`)}}
+  if(type==='split'&&!S.photos.length)return toast('Añade una foto primero');const szm=$('tSz').value;let nn=n;if(szm==='inv'){const t=invTotal();if(!t)return toast('Apunta tus marcos en la pestaña Vestir (Mis marcos)');if(n>t){nn=t;toast(`Solo tienes ${t} marcos apuntados: uso ${t}`)}}
   mark();applyTemplate(type,nn,size,Math.max(0,+$('tGap').value||0),undefined,$('tSym').value,szm);after();if($('tSym').value==='asym'&&!ASYM_OK.has(type))toast('Esta forma solo tiene versión simétrica')};
 $('selBox').addEventListener('input',e=>{const id=e.target.id;if(!/^(eW|eH|iW|iH|fB|fM)$/.test(id))return;const v=parseFloat(e.target.value);if(isNaN(v)||(id[0]!=='f'&&v<3))return;applyField(id,v)});
 $('selBox').addEventListener('click',e=>{const b=e.target.closest('button');if(b)selAction(b.dataset)});
@@ -1394,7 +1485,7 @@ $('gList').addEventListener('click',e=>{const sv=e.target.closest('[data-save]')
 new ResizeObserver(()=>render()).observe($('stage'));
 
 /* ---------- beta: pestañas ---------- */
-function setTab(t){S.tab=t;if(t==='rev')setTimeout(()=>renderSaved(true));document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));document.querySelectorAll('.tab').forEach(d=>d.classList.toggle('on',d.dataset.tab===t));try{localStorage.setItem('wp.tab',t)}catch(e){}const a=document.querySelector('aside');if(a)a.scrollTop=0}
+function setTab(t){if(S.tab&&S.tab!==t&&typeof foldTouched==='function')foldTouched();S.tab=t;if(t==='rev')setTimeout(()=>renderSaved(true));document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));document.querySelectorAll('.tab').forEach(d=>d.classList.toggle('on',d.dataset.tab===t));try{localStorage.setItem('wp.tab',t)}catch(e){}const a=document.querySelector('aside');if(a)a.scrollTop=0}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab)});
 
 /* ---------- beta: barra flotante ---------- */
@@ -1406,7 +1497,7 @@ function fillPop(kind){const F=selFrames();if(!F.length)return closePop();const 
   if(kind==='photo'){const used=new Set(C().frames.map(x=>x.photo)),P=[...S.photos].sort((a,b)=>(used.has(a.id)-used.has(b.id))||b.added-a.added);
     pp.innerHTML=`<h3>Toca una foto para ponerla${F.length>1?` en los ${F.length} marcos`:''}</h3><div class="pgrid">${P.map(p=>`<button data-ph="${p.id}" class="${used.has(p.id)?'used':''}" aria-label="${esc(p.name)}"><img src="${p.turl}" alt=""></button>`).join('')}</div><div class="row"><button data-ph="">Dejar sin foto</button><button data-a="gray">${f.gray?'Volver a color':'Ver en blanco y negro'}</button><button data-a="smart">Repartir todas con criterio</button></div>`}
   else if(kind==='size')pp.innerHTML=`<h3>Medida exterior del marco · ahora ${fmt(f.w)} × ${fmt(f.h)} cm</h3><div class="chips">${sizeChips()}</div><div class="row"><button data-a="fit"${S.byId[f.photo]&&F.length===1?'':' disabled'}>Ajustar a la foto</button><button data-a="more">Medida exacta…</button></div>`;
-  else if(kind==='frame'){const own=F.some(x=>x.st);pp.innerHTML=`<h3>Marco ${F.length>1?'de los seleccionados':'de este cuadro'}</h3><div class="chips">${matChips(f.st?.frame||'','ff')}</div><div class="chips">${profChips(f.st?.profile||'','fp')}</div><div class="chips">${MATS.map(([c,n])=>`<button data-fmc="${c}" class="${f.st?.matColor===c?'on':''}"><i style="background:${c}"></i>${n}</button>`).join('')}</div><div class="row"><button data-a="same"${own?'':' disabled'}>Igual que el resto</button><button data-a="all"${own?'':' disabled'}>Usar en todos</button></div>`}}
+  else if(kind==='frame'){const own=F.some(x=>x.st);pp.innerHTML=`<h3>Marco ${F.length>1?'de los seleccionados':'de este cuadro'}</h3><div class="chips">${matChips(f.st?.frame||eff(f).frame,'ff')}</div><div class="chips">${profChips(f.st?.profile||'','fp')}</div><div class="chips">${MATS.map(([c,n])=>`<button data-fmc="${c}" class="${f.st?.matColor===c?'on':''}"><i style="background:${c}"></i>${n}</button>`).join('')}</div><div class="row"><button data-a="same"${own?'':' disabled'}>Igual que el resto</button><button data-a="all"${own?'':' disabled'}>Usar en todos</button></div>`}}
 $('fbar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.fb,f=primary();
   if(k==='photo'||k==='size'||k==='frame'){if(S.pop===k)closePop();else fillPop(k);return}
   closePop();
@@ -1461,8 +1552,9 @@ function planCanvas(){const c=C(),w=c.wall,F=planFrames(),hk=hookCm(),W=1600,M=9
   x.fillStyle=mute;x.font=font(400,22);x.fillText(`${ph?'Zona marcada':'Pared'} ${fmt(w.w)} × ${fmt(w.h)} cm · el clavo es donde apoya el colgador: ${fmt(hk)} cm por debajo del borde superior del marco`,M,M+94);
   const ox=M+(dw-w.w*s)/2,X=v=>ox+v*s,Y=v=>oy+v*s;
   x.fillStyle='#f6f3ec';x.fillRect(X(0),Y(0),w.w*s,w.h*s);x.strokeStyle=ink;x.lineWidth=2;x.strokeRect(X(0),Y(0),w.w*s,w.h*s);
-  if(!ph&&hasFurn(w)){const fx=(w.w-w.furnW)/2;x.fillStyle='#e6e0d5';x.strokeStyle='#9a9183';x.lineWidth=1.5;x.fillRect(X(fx),Y(w.h-w.furnH),w.furnW*s,w.furnH*s);x.strokeRect(X(fx),Y(w.h-w.furnH),w.furnW*s,w.furnH*s);
-    x.fillStyle=mute;x.font=font(400,20);x.textAlign='center';x.fillText(`${SCN[w.scene].n} ${fmt(w.furnW)} × ${fmt(w.furnH)}`,X(w.w/2),Y(w.h-w.furnH/2)+7);x.textAlign='left'}
+  if(!ph)for(const e of exList(w)){const ex=+e.x,ew=+e.w,eh=+e.h,ey=w.h-(+e.z||0)-eh;if(!(ew>0&&eh>0))continue;x.fillStyle=e.k==='ventana'?'#e3eef4':'#efebe4';x.strokeStyle='#b3aa9b';x.lineWidth=1.2;x.fillRect(X(ex),Y(ey),ew*s,eh*s);x.strokeRect(X(ex),Y(ey),ew*s,eh*s);if(ew*s>60){x.fillStyle=mute;x.font=font(400,16);x.textAlign='center';x.fillText(e.k==='ventana'?'Ventana':e.k==='puerta'?'Puerta':e.k==='hueco'?'Hueco':String(e.name||''),X(ex+ew/2),Y(ey+eh/2)+5);x.textAlign='left'}}
+  if(!ph&&hasFurn(w)){const fx=fX(w);x.fillStyle='#e6e0d5';x.strokeStyle='#9a9183';x.lineWidth=1.5;x.fillRect(X(fx),Y(w.h-w.furnH),w.furnW*s,w.furnH*s);x.strokeRect(X(fx),Y(w.h-w.furnH),w.furnW*s,w.furnH*s);
+    x.fillStyle=mute;x.font=font(400,20);x.textAlign='center';x.fillText(`${w.furnName||SCN[w.scene].n} ${fmt(w.furnW)} × ${fmt(w.furnH)}`,X(fx+w.furnW/2),Y(w.h-w.furnH/2)+7);x.textAlign='left'}
   for(const r of rows){const f=r.f,n=inner(f);x.fillStyle='#fff';x.fillRect(X(f.x),Y(f.y),f.w*s,f.h*s);x.strokeStyle=ink;x.lineWidth=2;x.strokeRect(X(f.x),Y(f.y),f.w*s,f.h*s);
     if(r.mat){x.setLineDash([5,4]);x.strokeStyle='#b3aa9b';x.lineWidth=1;x.strokeRect(X(n.x),Y(n.y),n.w*s,n.h*s);x.setLineDash([])}
     x.fillStyle=ink;x.font=font(700,Math.round(clamp(Math.min(f.w,f.h)*s*.35,16,40)));x.textAlign='center';x.textBaseline='middle';x.fillText(String(r.i),X(f.x+f.w/2),Y(f.y+f.h/2)+(f.h*s>60?8:0));x.textAlign='left';x.textBaseline='alphabetic';
@@ -1559,7 +1651,7 @@ $('mix').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.dataset.mix)return mixApply(b.dataset.mix);
   if(b.id==='mixTagBtn')return openTags();
   if(b.id==='mixClose')$('mix').classList.remove('on')});
-$('bMix').onclick=openMix;$('bHarm').onclick=openMix;
+$('bHarm').onclick=openMix;$('bSmart').onclick=smartAssign;
 
 /* ---------- beta: guardar variantes ---------- */
 const sigOf=c=>JSON.stringify(c.frames.map(f=>[f.x,f.y,f.w,f.h,f.photo,f.crop,f.st||0]));
@@ -1609,12 +1701,17 @@ async function mergeBeta(){try{if(localStorage.getItem('wp.v2'))return;localStor
 /* ---------- desde Espacio: abrir una pared con sus medidas ---------- */
 function fromEspacio(){let h=null;try{h=JSON.parse(localStorage.getItem('esp.aPared')||'null');localStorage.removeItem('esp.aPared')}catch(e){}
   if(!h||!h.wall||Date.now()-(h.at||0)>600000)return;
-  const d=newComp(String(h.name||'Pared de Espacio').slice(0,60)),w=d.wall;w.w=clamp(Math.round(+h.wall.w)||w.w,50,2000);w.h=clamp(Math.round(+h.wall.h)||w.h,150,600);
+  // si esta pared ya se trajo antes, se actualiza su composición (mismos cuadros) en vez de crear otra
+  const ix=h.espacio?S.comps.findIndex(c=>c.esp&&c.esp.espacio===String(h.espacio)&&c.esp.lado===String(h.lado||'')):-1,upd=ix>=0;if(upd){S.ci=ix;mark()}
+  const d=upd?S.comps[ix]:newComp(String(h.name||'Pared de Espacio').slice(0,60)),w=d.wall;delete w.furnX;delete w.furnName;delete w.extra;w.w=clamp(Math.round(+h.wall.w)||w.w,50,2000);w.h=clamp(Math.round(+h.wall.h)||w.h,150,600);
   if(/^#[0-9a-f]{6}$/i.test(h.wall.color||''))w.color=h.wall.color;
-  if(h.furn){w.scene='sofa';w.furnW=clamp(Math.round(+h.furn.w)||w.furnW,10,w.w);w.furnH=clamp(Math.round(+h.furn.h)||w.furnH,5,w.h);if(/^#[0-9a-f]{6}$/i.test(h.furn.color||''))w.furnColor=h.furn.color}else{w.scene='none';w.furnW=0}
+  const SC={seat:'sofa',bed:'bed',desk:'desk',dining:'desk',table:'desk'},ok=c=>/^#[0-9a-f]{6}$/i.test(c||'');
+  if(h.furn){w.scene=SC[h.furn.cat]||'sideboard';w.furnW=clamp(Math.round(+h.furn.w)||w.furnW,10,w.w);w.furnH=clamp(Math.round(+h.furn.h)||w.furnH,5,w.h);if(ok(h.furn.color))w.furnColor=h.furn.color;
+    if(isFinite(+h.furn.x))w.furnX=clamp(Math.round(+h.furn.x),-w.furnW/2,w.w-w.furnW/2);if(h.furn.name)w.furnName=String(h.furn.name).slice(0,40)}else{w.scene='none';w.furnW=0}
+  if(Array.isArray(h.items))w.extra=h.items.slice(0,40).map(e=>({k:['ventana','puerta','hueco'].includes(e.k)?e.k:'mueble',name:String(e.name||'').slice(0,40),cat:String(e.cat||'').slice(0,12),x:Math.round(+e.x||0),w:Math.max(1,Math.round(+e.w||0)),h:Math.max(1,Math.round(+e.h||0)),z:Math.max(0,Math.round(+e.z||0)),color:ok(e.color)?e.color:''})).filter(e=>e.w>1&&e.h>1);
   if(h.espacio)d.esp={espacio:String(h.espacio),lado:String(h.lado||'')};
-  S.comps.push(d);S.ci=S.comps.length-1;resetComp();save();setTab('comp');
-  setTimeout(()=>toast(`Pared «${d.name}» traída de Espacio: ${w.w} × ${w.h} cm`),400)}
+  if(upd){S.sel=[];save();after()}else{S.comps.push(d);S.ci=S.comps.length-1;resetComp();save()}setTab('comp');
+  setTimeout(()=>toast(`Pared «${d.name}» ${upd?'actualizada desde':'traída de'} Espacio: ${w.w} × ${w.h} cm${h.furn?' con '+(w.furnName||'el mueble').toLowerCase():''}${w.extra?.length?` y ${w.extra.length} elementos más`:''}`),400)}
 (async()=>{await mergeBeta();loadProjects();loadInv();setTab((()=>{try{return localStorage.getItem('wp.tab')}catch(e){}})()||'comp');libMsg('');await initTex();syncPanel();updHarm();render();renderLib();
   try{navigator.storage?.persist?.().catch(()=>{})}catch(e){}
   let list=[];try{list=await store('readonly',s=>s.getAll())||[]}catch(e){S.noDb=1}
