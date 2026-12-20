@@ -129,6 +129,7 @@ h2{margin:0;font-size:15px;font-weight:800}
 <div id="sheet" class="sheet hide"></div>
 <div id="toast"></div>
 <input type="file" id="scanIn" class="hide">
+<input type="file" id="dxfIn" class="hide">
 <input type="file" id="fileIn" accept=".json,application/json" class="hide">
 <script>
 'use strict';
@@ -414,10 +415,13 @@ S.top={key:null,url:null,w:0,h:0,loading:null};
 function topFor(e){const sc=e.escaneo;if(!sc||!sc.id)return null;const key=sc.id+'@'+(sc.corte||1.3);if(S.top.key===key&&S.top.url)return S.top;
   if(S.top.loading!==key){S.top.loading=key;scanMod().then(M=>M.planta(sc.id,sc.corte||1.3)).then(t=>{if(S.top.url)URL.revokeObjectURL(S.top.url);S.top={key,url:t.url,w:t.w,h:t.h,loading:null};if(S.tab==='plan'&&E().escaneo?.id===sc.id)drawPlan(E(),rules(E()))}).catch(x=>{S.top.loading=null;toast('No se pudo leer el escaneo guardado: vuelve a abrir el archivo')})}
   return null}
+// el plano DXF y el escaneo de la misma captura comparten coordenadas (x = X, y del plano = -Z)
+function alinearScan(e){const pl=S.casa.plano,sc=e.escaneo;if(!pl||pl.x0==null||!sc||sc.minX==null||!e.origen)return false;
+  sc.rot=0;sc.dx=Math.round((sc.minX-pl.x0)*100-e.origen.x);sc.dy=Math.round((pl.y1+sc.minZ)*100-e.origen.y);return true}
 async function importScan(file){if(!file)return;const e=E();toast('Abriendo el escaneo…');
-  try{const M=await scanMod(),r=await M.importar(file);const old=e.escaneo;e.escaneo={id:r.id,nombre:r.nombre,ancho:r.ancho,fondo:r.fondo,alto:r.alto,rot:0,dx:0,dy:0,corte:1.3,op:.85,ver:true};
+  try{const M=await scanMod(),r=await M.importar(file);const old=e.escaneo;e.escaneo={id:r.id,nombre:r.nombre,ancho:r.ancho,fondo:r.fondo,alto:r.alto,minX:r.minX,minZ:r.minZ,rot:0,dx:0,dy:0,corte:1.3,op:.85,ver:true};const al=alinearScan(e);
     if(old&&old.id&&!S.casa.espacios.some(x=>x!==e&&x.escaneo?.id===old.id))M.borrar(old.id).catch(()=>{});
-    S.moveScan=true;save();render();toast(`Escaneo de ${fmt(r.ancho/100,1)} × ${fmt(r.fondo/100,1)} m abierto. Muévelo y gíralo hasta que encaje con las paredes`)}
+    S.moveScan=!al;save();render();if(al)toast('Escaneo abierto y colocado con el plano importado');else toast(`Escaneo de ${fmt(r.ancho/100,1)} × ${fmt(r.fondo/100,1)} m abierto. Muévelo y gíralo hasta que encaje con las paredes`)}
   catch(x){console.warn(x);toast('No se pudo abrir: usa un archivo GLB, glTF o el .zip que exporta la app de escaneo')}}
 
 /* ---------- planta ---------- */
@@ -447,7 +451,7 @@ function drawPlan(e,rs){
   let h=`<defs><pattern id="g" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke="#EEF1EC" stroke-width="${fs*.08}"/></pattern>
   <pattern id="q" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#F6F6F4"/><rect width="6" height="12" fill="#ECECE8"/></pattern></defs>
   <rect x="${-wt}" y="${-wt}" width="${e.L+wt*2}" height="${e.W+wt*2}" fill="#24312C" rx="${wt*.4}"/>
-  <rect x="0" y="0" width="${e.L}" height="${e.W}" fill="#fff"/>${scanImg(e)}<rect x="0" y="0" width="${e.L}" height="${e.W}" fill="url(#g)" data-bg="1"/>${e.escaneo?.ver?`<rect x="${-wt/2}" y="${-wt/2}" width="${e.L+wt}" height="${e.W+wt}" fill="none" stroke="#24312C" stroke-width="${wt}" opacity=".8" pointer-events="none"/>`:''}
+  <rect x="0" y="0" width="${e.L}" height="${e.W}" fill="#fff"/>${planoSvg(e,fs)}${scanImg(e)}<rect x="0" y="0" width="${e.L}" height="${e.W}" fill="url(#g)" data-bg="1"/>${e.escaneo?.ver?`<rect x="${-wt/2}" y="${-wt/2}" width="${e.L+wt}" height="${e.W+wt}" fill="none" stroke="#24312C" stroke-width="${wt}" opacity=".8" pointer-events="none"/>`:''}${contornoSvg(e)}
   <text x="${e.L/2}" y="${-wt-fs*1.1}" font-size="${fs}" font-weight="600" fill="#56615B" text-anchor="middle">${fmt(e.L)} cm · ${CNAME[compassOf(e,'t')]}</text>
   <text x="${-wt-fs*1.1}" y="${e.W/2}" font-size="${fs}" font-weight="600" fill="#56615B" text-anchor="middle" transform="rotate(-90 ${-wt-fs*1.1} ${e.W/2})">${fmt(e.W)} cm · ${CNAME[compassOf(e,'l')]}</text>
   <text x="${e.L+wt+fs*1.1}" y="${e.W/2}" font-size="${fs*.85}" font-weight="600" fill="#9AA59F" text-anchor="middle" transform="rotate(90 ${e.L+wt+fs*1.1} ${e.W/2})">${CNAME[compassOf(e,'r')]}</text>
@@ -576,6 +580,7 @@ function scanPanel(e){const sc=e.escaneo;
     <div class="grid2"><button class="btn" data-srot="-90">↺ 90°</button><button class="btn" data-srot="90">↻ 90°</button></div>
     ${stepper('scorte','Corte (cm del suelo)',Math.round((sc.corte||1.3)*100),30,250)}
     <label class="field">Transparencia<input type="range" id="sOp" min="20" max="100" value="${Math.round((sc.op??.85)*100)}" style="height:32px;border:0;padding:0"></label>
+    ${S.casa.plano&&sc.minX!=null&&e.origen?'<button class="btn" id="sAlign">Colocar según el plano importado</button>':''}
     <div class="grid2"><button class="btn" id="sOpen">Cambiar archivo</button><button class="btn red" id="sDel">Quitar</button></div></div><div class="sep"></div>`}
 function rgbHex(c){return /^#[0-9a-f]{6}$/i.test(c)?c:'#cccccc'}
 function bindAside(e){
@@ -610,6 +615,7 @@ function bindAside(e){
 }
 function bindScan(e){const sc=e.escaneo,commit=()=>{save();render()};
   $('sOpen')&&($('sOpen').onclick=()=>$('scanIn').click());if(!sc)return;
+  $('sAlign')&&($('sAlign').onclick=()=>{alinearScan(e);S.moveScan=false;commit();toast('Escaneo colocado con el plano')});
   $('sVer').onclick=()=>{sc.ver=!sc.ver;if(!sc.ver)S.moveScan=false;commit()};
   $('sMove').onclick=()=>{S.moveScan=!S.moveScan;if(S.moveScan)sc.ver=true;render();if(S.moveScan)toast('Arrastra el escaneo por zonas sin muebles. Gíralo con los botones del panel')};
   document.querySelectorAll('[data-srot]').forEach(b=>b.onclick=()=>{sc.rot=(((sc.rot||0)+ +b.dataset.srot)+540)%360-180;commit()});
@@ -707,6 +713,9 @@ function renderCasa(){
       <div class="panel"><h2>Perfil de la casa</h2>
         <div class="hint" style="line-height:1.5">Ubicación, referencia de Catastro, orientación, horas de sol y temperatura por estación llegarán del perfil «Casa» compartido con la app de arquitectura. Esta casa ya tiene su hueco preparado; de momento la orientación se marca en cada espacio («Arriba del plano mira al…»).</div>
         <div class="grid2" style="font-size:13px"><div><div class="lab">Ubicación</div>${c.perfil.ubicacion?esc(c.perfil.ubicacion):'<span class="hint">sin datos</span>'}</div><div><div class="lab">Sol y clima</div>${c.perfil.sol?'importados':'<span class="hint">sin datos</span>'}</div></div></div>
+      <div class="panel"><h2>Plano de la casa</h2>
+        ${c.plano?`<div class="hint">${esc(c.plano.nombre)} · ${fmt(c.plano.w/100,1)} × ${fmt(c.plano.h/100,1)} m</div><div class="grid2"><button class="tog ${c.plano.ver?'on':''}" id="pVer" style="height:44px">${c.plano.ver?'Visible bajo el plano':'Oculto'}</button><button class="btn red" id="pDel">Quitar plano</button></div>`:'<div class="hint" style="line-height:1.5">Importa el plano DXF de tu app de escaneo (por ejemplo, Polycam): crea las habitaciones con sus medidas, puertas y ventanas, y deja el dibujo debajo para colocar los muebles.</div>'}
+        <button class="btn" id="pImp">${c.plano?'Importar otro plano…':'Importar plano (DXF)…'}</button></div>
       <div class="panel"><h2>Casas y copia de seguridad</h2>
         <label class="field">Casa abierta<select id="cSel">${S.casas.map(x=>`<option value="${x.id}"${x.id===c.id?' selected':''}>${esc(x.nombre)}</option>`).join('')}<option value="+">＋ Casa nueva…</option></select></label>
         <div class="grid2"><button class="btn" id="cExp">Guardar archivo</button><button class="btn" id="cImp">Abrir archivo</button></div>
@@ -723,6 +732,7 @@ function renderCasa(){
     if(f==='seVen')el.onclick=()=>{k.seVen=!k.seVen;save();render()};else if(f==='del')el.onclick=()=>{c.conexiones=c.conexiones.filter(x=>x!==k);save();render()};
     else el.onchange=()=>{k[f]=el.value;if(f==='via'&&el.value==='pared')k.seVen=false;save();render()}})});
   $('cSel').onchange=ev=>{const v=ev.target.value;save();if(v==='+'){const n=normCasa({id:uid(),v:1,nombre:'Casa '+(S.casas.length+1),espacios:[nuevoEspacio('Salón','salon')],conexiones:[]});S.casa=n;S.ei=0;save();toast('Casa nueva creada')}else{const n=loadCasa(v);if(n){S.casa=n;S.ei=0}}S.sel=null;render();save()};
+  $('pImp').onclick=()=>$('dxfIn').click();$('pVer')&&($('pVer').onclick=()=>{c.plano.ver=!c.plano.ver;save();render()});$('pDel')&&($('pDel').onclick=()=>{delete c.plano;save();render();toast('Plano quitado (los espacios se quedan)')});
   $('cExp').onclick=exportCasa;$('cImp').onclick=()=>$('fileIn').click();
   $('cDel')&&($('cDel').onclick=()=>{if(!confirm('¿Borrar la casa «'+c.nombre+'»? No se puede deshacer.'))return;try{localStorage.removeItem(K.casa(c.id))}catch(x){}S.casas=S.casas.filter(x=>x.id!==c.id);S.casa=loadCasa(S.casas[0].id)||casaEjemplo();S.ei=0;save();render()});
   $('aside').innerHTML=`<div class="lab">Resumen</div><div class="big">${esc(c.nombre)}</div><div class="hint">${c.espacios.length} espacios · ${c.conexiones.filter(k=>k.seVen).length} conexiones que se ven</div>
@@ -736,6 +746,62 @@ $('fileIn').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if
   S.casa=c;S.ei=0;S.sel=null;save();render();toast('Casa «'+c.nombre+'» abierta')};
 
 $('scanIn').onchange=ev=>{const f=ev.target.files[0];ev.target.value='';importScan(f)};
+
+/* ---------- plano DXF (Polycam y otros): paredes, habitaciones, puertas, ventanas y muebles ---------- */
+function parseDXF(txt){const L=txt.split(/\r?\n/),ents=[];let inE=false,cur=null;
+  for(let i=0;i+1<L.length;i+=2){const c=L[i].trim(),v=L[i+1].trim();
+    if(c==='2'&&(v==='ENTITIES'))inE=true;if(c==='0'&&v==='ENDSEC')inE=false;if(!inE)continue;
+    if(c==='0'){cur={t:v,layer:'',pts:[],flag:0,text:'',x:0,y:0};ents.push(cur);continue}if(!cur)continue;
+    if(c==='8')cur.layer=v;else if(c==='70')cur.flag=+v;else if(c==='1'||c==='3')cur.text+=v;
+    else if(c==='10'){if(cur.t==='LWPOLYLINE')cur.pts.push([+v,0]);else cur.x=+v}
+    else if(c==='20'){if(cur.t==='LWPOLYLINE'&&cur.pts.length)cur.pts[cur.pts.length-1][1]=+v;else cur.y=+v}}
+  return ents}
+const LAYER=l=>{l=l.toLowerCase().replace(/floor_\d+-?/g,'');return /hatch/.test(l)?null:/openings-doors|door/.test(l)?'door':/openings-windows|window/.test(l)?'win':/walls?$|muro|pared/.test(l)?'wall':/floors?$|suelo/.test(l)?'floor':/furniture/.test(l)?'furn':/fixture/.test(l)?'fix':/appliance/.test(l)?'app':/labels-rooms/.test(l)?'label':null};
+const ROOMS=[[/living|lounge|sal[oó]n/i,'salon','Salón'],[/dining|comedor/i,'comedor','Comedor'],[/kitchen|cocina/i,'cocina','Cocina'],[/bed|dormitorio/i,'dormitorio','Dormitorio'],[/bath|toilet|ba[ñn]o|aseo/i,'bano','Baño'],[/office|study|estudio/i,'estudio','Estudio'],[/hall|corridor|pasillo/i,'pasillo','Pasillo'],[/entr|recibidor/i,'entrada','Entrada'],[/terrace|balcony|terraza/i,'terraza','Terraza']];
+function inPoly(p,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+// convierte el DXF (metros, y hacia arriba) en un plano de casa (cm, y hacia abajo)
+function planoDesdeDXF(txt,nombre){const ents=parseDXF(txt),pl=ents.filter(e=>e.t==='LWPOLYLINE'&&e.pts.length>1&&LAYER(e.layer));
+  if(!pl.some(e=>LAYER(e.layer)==='wall'||LAYER(e.layer)==='floor'))throw new Error('sin paredes');
+  let x0=1e9,y1=-1e9,x1=-1e9,y0=1e9;pl.forEach(e=>{if(!['wall','floor'].includes(LAYER(e.layer)))return;e.pts.forEach(([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)})});
+  const T=([x,y])=>[Math.round((x-x0)*1000)/10,Math.round((y1-y)*1000)/10];
+  const lay={wall:[],floor:[],door:[],win:[],furn:[],fix:[],app:[]};pl.forEach(e=>{const k=LAYER(e.layer);if(lay[k])lay[k].push(e.pts.map(T))});
+  const labels=ents.filter(e=>e.t==='MTEXT'||e.t==='TEXT').filter(e=>LAYER(e.layer)==='label').map(e=>({text:e.text.replace(/\\[A-Za-z][^;]*;|[{}]/g,'').trim(),p:T([e.x,e.y])}));
+  return {nombre,x0,y1,w:Math.round((x1-x0)*100),h:Math.round((y1-y0)*100),capas:lay,labels,ver:true}}
+// crea un espacio por cada habitación del plano: rectángulo que la contiene, contorno real, puertas y ventanas
+function espaciosDesdePlano(pl){const out=[];
+  pl.capas.floor.forEach((poly,n)=>{if(poly.length<3)return;const xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]),ox=Math.min(...xs),oy=Math.min(...ys),L=Math.round(Math.max(...xs)-ox),W=Math.round(Math.max(...ys)-oy);if(L<80||W<80)return;
+    const lab=pl.labels.find(l=>inPoly(l.p,poly)),txt=lab?lab.text:'',m=ROOMS.find(r=>r[0].test(txt));
+    const e=nuevoEspacio(m?m[2]:(txt&&!/^other$/i.test(txt)?txt:(/^other$/i.test(txt)?'Otra zona':'Espacio '+(n+1))),m?m[1]:'otro',L,W);e.origen={x:Math.round(ox),y:Math.round(oy)};e.contorno=poly.map(p=>[Math.round(p[0]-ox),Math.round(p[1]-oy)]);
+    const opens=(arr,tipo)=>arr.forEach(r=>{if(r.length<4)return;const xs=r.map(p=>p[0]),ys=r.map(p=>p[1]),bx0=Math.min(...xs),bx1=Math.max(...xs),by0=Math.min(...ys),by1=Math.max(...ys),horiz=bx1-bx0>=by1-by0,len=horiz?bx1-bx0:by1-by0;if(len<40)return;
+      const cx=(bx0+bx1)/2-ox,cy=(by0+by1)/2-oy;let lado=null;
+      if(horiz){if(Math.abs(cy)<25)lado='t';else if(Math.abs(cy-W)<25)lado='b'}else{if(Math.abs(cx)<25)lado='l';else if(Math.abs(cx-L)<25)lado='r'}
+      if(!lado)return;let p0=horiz?bx0-ox:by0-oy,p1=horiz?bx1-ox:by1-oy;const lim=horiz?L:W;p0=Math.max(0,p0);p1=Math.min(lim,p1);if(p1-p0<40)return;
+      const a={id:uid(),tipo,lado,pos:Math.round(p0),ancho:Math.round(p1-p0),alto:tipo==='ventana'?120:203,abre:'dentro',bisagra:'a'};if(tipo==='ventana')a.antepecho=90;e.aberturas.push(a)});
+    opens(pl.capas.door.filter(r=>r.length>=4),'puerta');opens(pl.capas.win.filter(r=>r.length>=4),'ventana');
+    out.push(e)});
+  return out}
+async function importPlano(file){if(!file)return;toast('Abriendo el plano…');
+  try{let buf=await file.arrayBuffer(),name=file.name;if(/\.zip$/i.test(name)||new DataView(buf).getUint32(0,true)===0x04034b50){const M=await scanMod(),z=await M.unzipFirst(buf,/\.dxf$/i);buf=z.buf;name=z.name}
+    const pl=planoDesdeDXF(new TextDecoder().decode(buf),name.replace(/\.dxf$/i,'')),nuevos=espaciosDesdePlano(pl);S.casa.plano=pl;
+    const c=S.casa,vacios=c.espacios.length===2&&!c.planoUsado&&c.espacios[0].nombre==='Salón'&&c.espacios[1].nombre==='Comedor';
+    if(nuevos.length&&confirm(`El plano trae ${nuevos.length} habitaciones (${nuevos.map(e=>e.nombre).join(', ')}). ¿Crearlas como espacios nuevos en esta casa?`)){
+      // se copia lo que ya hubiera en un espacio del mismo nombre (muebles), si es el de ejemplo se sustituye
+      if(vacios){c.espacios=[];c.conexiones=[]}c.espacios.push(...nuevos);c.planoUsado=true;
+      for(let i=0;i<nuevos.length;i++)for(let j=i+1;j<nuevos.length;j++){const a=nuevos[i],b=nuevos[j],ra={x0:a.origen.x,y0:a.origen.y,x1:a.origen.x+a.L,y1:a.origen.y+a.W},rb={x0:b.origen.x,y0:b.origen.y,x1:b.origen.x+b.L,y1:b.origen.y+b.W};if(gap(ra,rb)<25)c.conexiones.push({id:uid(),a:a.id,b:b.id,via:'hueco',seVen:true})}
+      S.ei=c.espacios.indexOf(nuevos[0])}
+    S.sel=null;S.tab='plan';save();render();toast(`Plano «${pl.nombre}» importado: ${fmt(pl.w/100,1)} × ${fmt(pl.h/100,1)} m`)}
+  catch(x){console.warn(x);toast('No se pudo leer: usa el DXF (o el .zip con el DXF) que exporta la app de escaneo')}}
+// dibujo del plano importado bajo el espacio (coordenadas de la casa desplazadas al origen del espacio)
+function planoSvg(e,fs){const pl=S.casa.plano;if(!pl||!pl.ver||!e.origen)return '';const P=a=>a.map(p=>p.join(',')).join(' ');let h=`<g transform="translate(${-e.origen.x} ${-e.origen.y})" pointer-events="none">`;
+  pl.capas.floor.forEach(r=>h+=`<polygon points="${P(r)}" fill="#F3EEE6" stroke="none"/>`);
+  [['furn','#9C948A'],['fix','#A7AFB5'],['app','#8FA3B0']].forEach(([k,c])=>pl.capas[k].forEach(r=>h+=`<polyline points="${P(r)}" fill="none" stroke="${c}" stroke-width="${fs*.07}"/>`));
+  pl.capas.win.forEach(r=>h+=`<polyline points="${P(r)}" fill="#CFE4EF" stroke="#7FA6BC" stroke-width="${fs*.06}"/>`);
+  pl.capas.door.forEach(r=>h+=`<polyline points="${P(r)}" fill="none" stroke="#B08A5A" stroke-width="${fs*.08}"/>`);
+  pl.capas.wall.forEach(r=>h+=`<polygon points="${P(r)}" fill="#5D6577" opacity=".55"/>`);
+  return h+'</g>'}
+function contornoSvg(e){if(!e.contorno||e.contorno.length<3)return '';const pts=e.contorno.map(p=>p.join(',')).join(' ');
+  return `<path d="M0 0H${e.L}V${e.W}H0Z M${e.contorno.map(p=>p.join(' ')).join(' L')}Z" fill="url(#q)" fill-rule="evenodd" opacity=".85" pointer-events="none"/><polygon points="${pts}" fill="none" stroke="#24312C" stroke-width="${Math.max(e.L,e.W)/52*.18}" pointer-events="none"/>`}
+$('dxfIn').onchange=ev=>{const f=ev.target.files[0];ev.target.value='';importPlano(f)};
 
 /* ---------- 3D ---------- */
 let V3=null;

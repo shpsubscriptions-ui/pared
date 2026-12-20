@@ -13,11 +13,12 @@ const get=k=>idb('readonly',s=>s.get(k));
 export const borrar=id=>idb('readwrite',s=>{s.delete(id);s.delete(id+':top')});
 
 /* ---------- .zip mínimo (para el archivo que exporta Polycam) ---------- */
-async function unzipModel(buf){const v=new DataView(buf),u8=new Uint8Array(buf);let eo=-1;
+export async function unzipFirst(buf,re){const r=await unzipModel(buf,re);return r}
+async function unzipModel(buf,re=/\.(glb|gltf)$/i){const v=new DataView(buf),u8=new Uint8Array(buf);let eo=-1;
   for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-66000);i--)if(v.getUint32(i,true)===0x06054b50){eo=i;break}
   if(eo<0)throw new Error('zip');const n=v.getUint16(eo+10,true);let p=v.getUint32(eo+16,true);const files=[];
   for(let k=0;k<n;k++){const meth=v.getUint16(p+10,true),csz=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),xl=v.getUint16(p+30,true),cl=v.getUint16(p+32,true),off=v.getUint32(p+42,true),name=new TextDecoder().decode(u8.subarray(p+46,p+46+nl));files.push({name,meth,csz,off});p+=46+nl+xl+cl}
-  const f=files.find(f=>/\.glb$/i.test(f.name))||files.find(f=>/\.gltf$/i.test(f.name));if(!f)throw new Error('sin modelo');
+  const f=files.find(f=>/\.glb$/i.test(f.name)&&re.test(f.name))||files.find(f=>re.test(f.name)&&!/(^|\/)__MACOSX\//.test(f.name));if(!f)throw new Error('sin modelo');
   const lnl=v.getUint16(f.off+26,true),lxl=v.getUint16(f.off+28,true),data=u8.subarray(f.off+30+lnl+lxl,f.off+30+lnl+lxl+f.csz);
   if(f.meth===0)return {name:f.name,buf:data.slice().buffer};
   const ds=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return {name:f.name,buf:await new Response(ds).arrayBuffer()}}
@@ -41,7 +42,7 @@ export async function importar(file){let buf=await file.arrayBuffer(),name=file.
   const g=await parse(buf),sc=prep(g.scene),bb=new THREE.Box3().setFromObject(sc),floor=floorY(sc),id='scan_'+Date.now().toString(36);
   await put(id,{buf,name,floor,added:Date.now()});cache.set(id,{scene:sc,bb,floor});
   const s=bb.getSize(new THREE.Vector3());
-  return {id,nombre:name.replace(/\.(glb|gltf)$/i,''),ancho:Math.round(s.x*100),fondo:Math.round(s.z*100),alto:Math.round((bb.max.y-floor)*100)}}
+  return {id,minX:Math.round(bb.min.x*1000)/1000,minZ:Math.round(bb.min.z*1000)/1000,nombre:name.replace(/\.(glb|gltf)$/i,''),ancho:Math.round(s.x*100),fondo:Math.round(s.z*100),alto:Math.round((bb.max.y-floor)*100)}}
 
 /** Vista desde arriba cortada a «corte» metros sobre el suelo. Devuelve URL de imagen y su tamaño en cm. */
 export async function planta(id,corte=1.3){const key=id+':top:'+corte;const old=await get(id+':top');
