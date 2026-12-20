@@ -95,6 +95,8 @@ h2{margin:0;font-size:15px;font-weight:800}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:#fff;font-size:13px;font-weight:600;padding:10px 16px;border-radius:12px;opacity:0;pointer-events:none;transition:.2s;z-index:60;max-width:90%;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 .hide{display:none!important}
+.ur{width:44px;height:44px;border:1px solid var(--line);background:#fff;border-radius:12px;font-size:20px;font-weight:700}
+.ur:disabled{opacity:.35}
 @media (max-width:900px){
   .body{flex-direction:column}
   aside{width:auto;border-left:0;border-top:1px solid var(--line);max-height:42%;flex:none}
@@ -114,6 +116,7 @@ h2{margin:0;font-size:15px;font-weight:800}
     <nav class="tabs" aria-label="Vistas">
       <button data-tab="plan">Planta</button><button data-tab="elev">Alzado</button><button data-tab="rules">Reglas</button><button data-tab="casa">Casa</button>
     </nav>
+    <div class="row" style="gap:4px"><button class="ur" id="bUndo" aria-label="Deshacer" title="Deshacer">↶</button><button class="ur" id="bRedo" aria-label="Rehacer" title="Rehacer">↷</button></div>
     <button class="score" id="scoreBtn" aria-label="Ver puntuación"><span class="ring" id="ring"><span id="ringN">–</span></span><span class="sl" style="font-size:13px;font-weight:600;color:var(--ink2)">Armonía</span></button>
     <button class="dark" id="toPared"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M5 10h2M9 7h2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg><span class="dl">Pared</span></button>
   </header>
@@ -239,7 +242,16 @@ const S={casa:null,casas:[],ei:0,tab:'plan',sel:null,wall:'b',hi:[],drag:null,sa
 const E=()=>S.casa.espacios[S.ei];
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v);return true}catch(e){if(!S.saveErr){S.saveErr=1;toast('No se pudo guardar: el almacenamiento está lleno')}return false}}
-function save(){if(!S.casa)return;S.casa.upd=Date.now();lsSet(K.casa(S.casa.id),JSON.stringify(S.casa));
+/* deshacer / rehacer: cada guardado que cambia la casa deja una foto del estado anterior */
+const H={undo:[],redo:[],last:null,id:null};
+function record(){const c=S.casa,j=JSON.stringify({...c,upd:0});if(H.id!==c.id){H.id=c.id;H.undo=[];H.redo=[];H.last=j;return}
+  if(j===H.last)return;H.undo.push(H.last);if(H.undo.length>100)H.undo.shift();H.redo=[];H.last=j}
+function restore(j){const c=normCasa(JSON.parse(j));S.casa=c;H.last=j;S.ei=clamp(S.ei,0,c.espacios.length-1);
+  const e=E();if(S.sel&&!e.items.some(i=>i.id===S.sel)&&!e.aberturas.some(a=>a.id===S.sel))S.sel=null;S.hi=[];save(true);render()}
+function undo(){if(!H.undo.length){toast('No hay nada que deshacer');return}H.redo.push(H.last);restore(H.undo.pop())}
+function redo(){if(!H.redo.length){toast('No hay nada que rehacer');return}H.undo.push(H.last);restore(H.redo.pop())}
+function syncUndo(){const u=$('bUndo'),r=$('bRedo');if(u){u.disabled=!H.undo.length;r.disabled=!H.redo.length}}
+function save(skip){if(!S.casa)return;if(!skip)record();syncUndo();S.casa.upd=Date.now();lsSet(K.casa(S.casa.id),JSON.stringify(S.casa));
   const m=S.casas.find(c=>c.id===S.casa.id);if(m){m.nombre=S.casa.nombre;m.upd=S.casa.upd}else S.casas.push({id:S.casa.id,nombre:S.casa.nombre,upd:S.casa.upd});
   lsSet(K.casas,JSON.stringify(S.casas));lsSet(K.actual,S.casa.id);lsSet(K.ui,JSON.stringify({tab:S.tab,esp:E()?.id,wall:S.wall}))}
 let saveT;function saveSoon(){clearTimeout(saveT);saveT=setTimeout(save,250)}
@@ -669,7 +681,9 @@ $('fileIn').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if
   S.casa=c;S.ei=0;S.sel=null;save();render();toast('Casa «'+c.nombre+'» abierta')};
 
 /* ---------- arranque ---------- */
-boot();render();
+boot();render();syncUndo();
+$('bUndo').onclick=undo;$('bRedo').onclick=redo;
+addEventListener('keydown',ev=>{if(!(ev.metaKey||ev.ctrlKey)||ev.key.toLowerCase()!=='z'||/INPUT|SELECT/.test(document.activeElement?.tagName))return;ev.preventDefault();ev.shiftKey?redo():undo()});
 addEventListener('resize',()=>{if(S.tab==='plan')drawPlan(E(),rules(E()))});
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
