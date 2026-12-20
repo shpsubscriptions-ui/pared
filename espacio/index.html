@@ -489,6 +489,48 @@ function solSobre(e,i){const c=coordsCasa();if(!c)return null;const p=ctr(i),out
 // especies que encajan en un punto: luz, humedad y sol directo
 function encajanEn(e,i){const L=luzEn(e,ctr(i)),b=BANDA.indexOf(L.nivel),hu=humEn(e,i).h,ss=solSobre(e,i),smax=ss?Math.max(...Object.values(ss)):0;
   return Object.keys(ESP).filter(k=>{const s=ESP[k];return b>=s.luz[0]&&b<=s.luz[1]&&hu>=s.hum&&smax<=s.sol+.5&&s.h<=e.H-20&&!(S.casa?.perfil?.mascotas&&s.tox)})}
+
+/* ---------- entorno: edificios del Catastro (WFS INSPIRE, responde con CORS) → perfil de horizonte ----------
+   No se muestra ninguna ortofoto: solo se guardan las huellas y alturas para que el sol tenga en cuenta lo que tapa. */
+const CATA='https://ovc.catastro.meh.es';
+async function getTxt(u){const r=await fetch(u,{mode:'cors'});if(!r.ok)throw new Error('HTTP '+r.status);return r.text()}
+const xtag=(x,n)=>x.match(new RegExp(`<(?:[\\w-]+:)?${n}[^>]*>([^<]*)</(?:[\\w-]+:)?${n}>`))?.[1]?.trim();
+const posList=t=>{const v=t.trim().split(/\s+/).map(Number),r=[];for(let i=0;i+1<v.length;i+=2)r.push([v[i],v[i+1]]);return r};
+function parseBU(xml){const out=[];for(const m of xml.matchAll(/<([\w-]+):BuildingPart\b[^>]*gml:id="([^"]+)"[\s\S]*?<\/\1:BuildingPart>/g)){const b=m[0],pl=b.match(/<gml:posList[^>]*>([^<]+)<\/gml:posList>/);if(!pl)continue;
+  const f=xtag(b,'numberOfFloorsAboveGround');out.push({ring:posList(pl[1]),pl:f!=null&&f!==''?+f:null})}return out}
+// metros locales alrededor de la casa: x al este, y al norte
+const aLocal=(c,lat,lon)=>[(lon-c.lon)*111320*Math.cos(rad(c.lat)),(lat-c.lat)*110540];
+const ALT_PLANTA=3;
+async function traerEntorno(c){const co=c.perfil.coords,R2=150,dl=R2/110540,dn=R2/(111320*Math.cos(rad(co.lat)));
+  const xml=await getTxt(`${CATA}/INSPIRE/wfsBU.aspx?service=wfs&version=2.0.0&request=GetFeature&typenames=BU:BuildingPart&srsname=EPSG::4326&bbox=${[co.lat-dl,co.lon-dn,co.lat+dl,co.lon+dn].map(v=>v.toFixed(6)).join(',')},urn:ogc:def:crs:EPSG::4326`);
+  const bs=parseBU(xml).map(b=>({p:b.ring.map(([la,lo])=>aLocal(co,la,lo).map(v=>Math.round(v*10)/10)),h:Math.max(1,b.pl??1)*ALT_PLANTA}));
+  c.perfil.entorno={edificios:bs,fuente:'Catastro',at:Date.now(),lat:co.lat,lon:co.lon};calcHorizonte(c);return bs.length}
+const enPol=(P,x,y)=>{let r=false;for(let a=0,b=P.length-1;a<P.length;b=a++){if((P[a][1]>y)!==(P[b][1]>y)&&x<(P[b][0]-P[a][0])*(y-P[a][1])/(P[b][1]-P[a][1])+P[a][0])r=!r}return r};
+// horizonte desde la ventana (a la altura de su planta): ángulo que tapan los edificios en cada dirección, de 5 en 5 grados
+function calcHorizonte(c){const en=c.perfil.entorno;if(!en){c.perfil.horizonte=null;return}const z=(+c.perfil.planta||0)*ALT_PLANTA+1.5,bins=new Array(72).fill(0);let alto=0;
+  en.edificios.forEach(b=>{if(enPol(b.p,0,0)){alto=Math.max(alto,b.h);return}if(b.h<=z)return;
+    for(let i=0;i<b.p.length;i++){const A=b.p[i],B=b.p[(i+1)%b.p.length],L=Math.hypot(B[0]-A[0],B[1]-A[1]),n=Math.max(1,Math.ceil(L));
+      for(let k=0;k<=n;k++){const x=A[0]+(B[0]-A[0])*k/n,y=A[1]+(B[1]-A[1])*k/n,d=Math.hypot(x,y);if(d<4)continue;
+        const el=deg(Math.atan((b.h-z)/d)),az=(deg(Math.atan2(x,y))+360)%360,w=deg(.6/d);
+        for(let a=az-w;a<=az+w+.01;a+=2.5){const i2=Math.round(((a+360)%360)/5)%72;if(el>bins[i2])bins[i2]=el}}}});
+  c.perfil.horizonte={bins:bins.map(v=>Math.round(v)),z,altoPropio:alto,n:en.edificios.length}}
+const horizonEn=az=>{const h=S.casa?.perfil?.horizonte;return h?h.bins[Math.round(((az%360)+360)%360/5)%72]:0};
+const RUMBO=a=>['norte','noreste','este','sureste','sur','suroeste','oeste','noroeste'][Math.round(a/45)%8];
+function horizonteSvg(h){const W=300,H2=70,max=Math.max(30,...h.bins);let s=`<svg viewBox="0 0 ${W} ${H2+16}" style="width:100%">`;
+  h.bins.forEach((v,i)=>{const x=i*W/72,bh=v/max*H2;if(v>0)s+=`<rect x="${x}" y="${H2-bh}" width="${W/72-.6}" height="${bh}" fill="#8A9590"/>`});
+  [['N',0],['E',90],['S',180],['O',270]].forEach(([t,a])=>s+=`<text x="${a/360*W+2}" y="${H2+12}" font-size="10" fill="#56615B">${t}</text>`);
+  return s+`<line x1="0" y1="${H2}" x2="${W}" y2="${H2}" stroke="#24312C" stroke-width=".8"/></svg>`}
+// localizar la casa: coordenadas, enlace de Google Maps, referencia catastral o dirección (OpenStreetMap)
+async function localizar(q){q=q.trim();if(!q)return null;
+  let m=q.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||q.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||q.match(/[?&](?:q|ll|query)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/);if(m)return [{lat:+m[1],lon:+m[2],n:'Enlace de mapa'}];
+  if(/goo\.gl|maps\.app/.test(q))throw new Error('Los enlaces cortos de Google Maps no se pueden leer. En Google Maps mantén pulsado el sitio y copia las coordenadas que salen arriba.');
+  m=q.match(/^\s*(-?\d{1,2}(?:[.,]\d+)?)\s*[,; ]\s*(-?\d{1,3}(?:[.,]\d+)?)\s*$/);if(m)return [{lat:+m[1].replace(',','.'),lon:+m[2].replace(',','.'),n:'Coordenadas'}];
+  const rc=q.replace(/\s/g,'').toUpperCase();if(/^[0-9A-Z]{14}([0-9A-Z]{6})?$/.test(rc)&&/\d/.test(rc)&&/[A-Z]/.test(rc)){
+    const xml=await getTxt(`${CATA}/INSPIRE/wfsCP.aspx?service=wfs&version=2.0.0&request=GetFeature&STOREDQUERIE_ID=GetParcel&refcat=${rc.slice(0,14)}&srsname=EPSG::4326`);
+    const pl=xml.match(/<gml:posList[^>]*>([^<]+)<\/gml:posList>/);if(!pl)throw new Error('El Catastro no encuentra esa referencia');const r=posList(pl[1]);
+    return [{lat:r.reduce((a,p)=>a+p[0],0)/r.length,lon:r.reduce((a,p)=>a+p[1],0)/r.length,n:'Parcela '+rc.slice(0,14),catastro:rc}]}
+  const j=JSON.parse(await getTxt(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=es&accept-language=es&q=${encodeURIComponent(q)}`));
+  if(!j.length)throw new Error('No encuentro esa dirección. Prueba con calle, número y municipio.');return j.map(r=>({lat:+r.lat,lon:+r.lon,n:r.display_name}))}
 /* ---------- sol: trayectoria calculada en el propio iPad con la latitud y longitud de la casa ---------- */
 const ESTACIONES={invierno:{n:'Invierno (21 dic)',dia:355,mes:11},primavera:{n:'Primavera y otoño (21 mar)',dia:80,mes:2},verano:{n:'Verano (21 jun)',dia:172,mes:5}};
 const OBST={0:'Nada enfrente',15:'Algo bajo (árboles, casas bajas)',30:'Edificio a media altura',45:'Edificio alto o cerca'};
@@ -502,7 +544,7 @@ function relojDe(t,lon,mes){const off=-new Date(new Date().getFullYear(),mes,21,
 const NIN={t:{x:0,y:1},b:{x:0,y:-1},l:{x:1,y:0},r:{x:-1,y:0}};
 // dirección horizontal del rayo de sol en el plano (unidad) para un acimut dado
 function rayo(e,az){const th=rad(az+180-COMPASS.indexOf(e.arriba||'N')*90);return {x:Math.sin(th),y:-Math.cos(th)}}
-function entraSol(e,a,sp){if(sp.alt<=Math.max(1,+a.obst||0))return false;const r=rayo(e,sp.az),n=NIN[a.lado];return r.x*n.x+r.y*n.y>.05}
+function entraSol(e,a,sp){if(sp.alt<=Math.max(1,+a.obst||0,horizonEn(sp.az)))return false;const r=rayo(e,sp.az),n=NIN[a.lado];return r.x*n.x+r.y*n.y>.05}
 // horas de sol directo de una ventana en una estación, con la franja en hora de reloj
 function horasSol(e,a,est){const c=coordsCasa();if(!c)return null;const E2=ESTACIONES[est];let n=0,t0=null,t1=null;
   for(let t=0;t<24;t+=.25){if(entraSol(e,a,solPos(c.lat,E2.dia,t))){n+=.25;if(t0===null)t0=t;t1=t+.25}}
@@ -1089,8 +1131,14 @@ function renderCasa(){
     <div style="display:flex;flex-direction:column;gap:16px">
       <div class="panel"><h2>Perfil de la casa</h2>
         <div class="hint" style="line-height:1.5">La orientación se marca en cada espacio («Arriba del plano mira al…»). Con la ubicación, Espacio calcula la trayectoria del sol sin conexión.</div>
-        <label class="field">Ubicación (latitud, longitud; puedes pegarla de Google Maps)<input id="cCoords" placeholder="28.1235, -15.4363" value="${c.perfil.coords?c.perfil.coords.lat+', '+c.perfil.coords.lon:''}"></label>
-        <div class="grid2"><button class="btn" id="cGeo">📍 Usar dónde estoy</button><button class="btn" id="cCoordsOk">Guardar ubicación</button></div>
+        ${c.perfil.coords?`<div class="between" style="font-size:13px"><span><b>📍 ${esc(c.perfil.ubicacion||'Ubicación guardada')}</b><br><span class="hint">${c.perfil.coords.lat}, ${c.perfil.coords.lon}${c.perfil.catastro?' · '+esc(c.perfil.catastro):''}</span></span></div>`:''}
+        <label class="field">${c.perfil.coords?'Cambiar ubicación':'Ubicación'}: dirección, referencia catastral o coordenadas<input id="cCoords" placeholder="Calle y número, municipio · o 28.1235, -15.4363" autocomplete="street-address"></label>
+        <div class="grid2"><button class="btn" id="cGeo">📍 Usar dónde estoy</button><button class="btn" id="cCoordsOk">Buscar</button></div>
+        <div id="cRes" class="list" style="gap:6px"></div>
+        ${c.perfil.coords?`<div class="between" style="font-size:13px"><span>Planta del piso</span><select id="cPlanta" style="height:38px;border:1px solid var(--line2);border-radius:10px;padding:0 8px;background:#fff">${Array.from({length:16},(_,k)=>`<option value="${k}"${k===(+c.perfil.planta||0)?' selected':''}>${k?k+'ª':'Baja'}</option>`).join('')}</select></div>
+        <div class="list" style="background:#F3F5F2;border-radius:14px;padding:12px;gap:6px"><b style="font-size:13px">Edificios del entorno</b>
+          ${c.perfil.horizonte?`<div style="font-size:12px;line-height:1.45">${c.perfil.horizonte.n} edificios del Catastro en 150 m. ${(()=>{const b=c.perfil.horizonte.bins,mx=Math.max(...b);return mx?`Tapan hasta ${mx}° hacia el ${RUMBO(b.indexOf(mx)*5)} (vistos desde la planta ${+c.perfil.planta?c.perfil.planta+'ª':'baja'}).`:'Desde tu planta no tapan el sol.'})()}</div>${horizonteSvg(c.perfil.horizonte)}<div class="hint" style="font-size:11px">Altura del sol que tapan los edificios en cada dirección. Se usa en las horas de sol y en la luz de las plantas. El terreno no se tiene en cuenta.</div>`:'<div class="hint" style="font-size:12px">Trae del Catastro las huellas y plantas de los edificios de alrededor para que el sol tenga en cuenta lo que tapan. No se descarga ninguna foto aérea.</div>'}
+          <button class="btn" id="cEnt">${c.perfil.horizonte?'Actualizar edificios':'Traer edificios del Catastro'}</button></div>`:''}
         <label class="row" style="font-size:13px;gap:8px"><input type="checkbox" id="cMasc" ${c.perfil.mascotas?'checked':''}> Hay perros o gatos en casa (avisa de plantas tóxicas)</label>
         <div class="hint" style="font-size:12px">${c.perfil.coords?'Con esta ubicación se calculan las horas de sol de cada ventana y la luz de las plantas.':'Sin ubicación, la luz se estima solo por la orientación de las ventanas.'}</div></div>
       <div class="panel"><h2>Armonía entre espacios</h2>${(()=>{const r=casaRules(c);return r.length?r.map(x=>`<div class="card"><div class="row"><span class="dot" style="background:${ST[x.st].dot}"></span><b style="font-size:13px">${esc(x.a.nombre)} ↔ ${esc(x.b.nombre)}</b></div><div style="font-size:12px;line-height:1.45;color:var(--mut)">${esc(x.msg)}</div></div>`).join(''):'<div class="hint">Marca qué espacios se ven entre sí (abajo a la izquierda) y pon color o material a sus muebles para revisar la coherencia.</div>'})()}</div>
@@ -1113,16 +1161,23 @@ function renderCasa(){
     if(f==='seVen')el.onclick=()=>{k.seVen=!k.seVen;save();render()};else if(f==='del')el.onclick=()=>{c.conexiones=c.conexiones.filter(x=>x!==k);save();render()};
     else el.onchange=()=>{k[f]=el.value;if(f==='via'&&el.value==='pared')k.seVen=false;save();render()}})});
   $('cSel').onchange=ev=>{const v=ev.target.value;save();if(v==='+'){const n=normCasa({id:uid(),v:1,nombre:'Casa '+(S.casas.length+1),espacios:[nuevoEspacio('Salón','salon')],conexiones:[]});S.casa=n;S.ei=0;save();toast('Casa nueva creada')}else{const n=loadCasa(v);if(n){S.casa=n;S.ei=0}}S.sel=null;render();save()};
-  const setCoords=(lat,lon)=>{if(!isFinite(lat)||!isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180){toast('No entiendo esa ubicación: escribe «latitud, longitud»');return}c.perfil.coords={lat:Math.round(lat*1e4)/1e4,lon:Math.round(lon*1e4)/1e4};c.perfil.fuente=c.perfil.fuente||'manual';save();render();toast('Ubicación guardada')};
+  const entorno=async()=>{try{toast('Pidiendo edificios al Catastro…');const n=await traerEntorno(c);save();render();toast(n+' edificios del entorno guardados')}catch(x){toast('El Catastro no respondió ('+x.message+'). Puedes reintentarlo o marcar los edificios a mano en cada ventana.')}};
+  const setCoords=(lat,lon,n,rc)=>{if(!isFinite(lat)||!isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180){toast('No entiendo esa ubicación');return}c.perfil.coords={lat:Math.round(lat*1e5)/1e5,lon:Math.round(lon*1e5)/1e5};c.perfil.ubicacion=n?String(n).split(',').slice(0,3).join(','):null;if(rc)c.perfil.catastro=rc;c.perfil.fuente=c.perfil.fuente||'manual';c.perfil.entorno=null;c.perfil.horizonte=null;save();render();toast('Ubicación guardada');entorno()};
+  $('cPlanta')&&($('cPlanta').onchange=ev=>{c.perfil.planta=+ev.target.value;calcHorizonte(c);save();render()});$('cEnt')&&($('cEnt').onclick=entorno);
   $('cMasc').onchange=ev=>{c.perfil.mascotas=ev.target.checked;save();render()};
-  $('cCoordsOk').onclick=()=>{const m=$('cCoords').value.match(/(-?\d+(?:[.,]\d+)?)\s*[,; ]\s*(-?\d+(?:[.,]\d+)?)/);if(!m){toast('Escribe «latitud, longitud»');return}setCoords(+m[1].replace(',','.'),+m[2].replace(',','.'))};
-  $('cGeo').onclick=()=>{if(!navigator.geolocation){toast('Este navegador no da la ubicación');return}navigator.geolocation.getCurrentPosition(p=>setCoords(p.coords.latitude,p.coords.longitude),()=>toast('No se pudo obtener la ubicación'))};
+  const buscar=async()=>{const q=$('cCoords').value,box=$('cRes');if(!q.trim()){toast('Escribe una dirección, una referencia catastral o unas coordenadas');return}box.innerHTML='<div class="hint">Buscando…</div>';
+    try{const r=await localizar(q);if(r.length===1){setCoords(r[0].lat,r[0].lon,r[0].n==='Coordenadas'||r[0].n==='Enlace de mapa'?null:r[0].n,r[0].catastro);return}
+      box.innerHTML='<div class="hint">¿Cuál es?</div>'+r.map((x,k)=>`<button class="btn" data-loc="${k}" style="height:auto;padding:8px 10px;text-align:left;font-size:12px;line-height:1.35">${esc(x.n)}</button>`).join('');
+      box.querySelectorAll('[data-loc]').forEach(b=>b.onclick=()=>{const x=r[+b.dataset.loc];setCoords(x.lat,x.lon,x.n)})}
+    catch(x){box.innerHTML=`<div class="hint" style="color:#A8431F">${esc(x.message)}</div>`}};
+  $('cCoordsOk').onclick=buscar;$('cCoords').onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();buscar()}};
+  $('cGeo').onclick=()=>{if(!navigator.geolocation){toast('Este navegador no da la ubicación');return}navigator.geolocation.getCurrentPosition(p=>setCoords(p.coords.latitude,p.coords.longitude,'Donde estabas al guardarla'),er=>toast(er.code===1?'El iPad no da permiso de ubicación a esta app: actívalo en Ajustes › Privacidad › Localización, o escribe la dirección.':'No se pudo obtener la ubicación; escribe la dirección.'),{enableHighAccuracy:true,timeout:15000})};
   $('pImp').onclick=()=>$('dxfIn').click();$('pVer')&&($('pVer').onclick=()=>{c.plano.ver=!c.plano.ver;save();render()});$('pDel')&&($('pDel').onclick=()=>{delete c.plano;save();render();toast('Plano quitado (los espacios se quedan)')});
   $('cExp').onclick=exportCasa;$('cImp').onclick=()=>$('fileIn').click();
   $('cDel')&&($('cDel').onclick=()=>{if(!confirm('¿Borrar la casa «'+c.nombre+'»? No se puede deshacer.'))return;try{localStorage.removeItem(K.casa(c.id))}catch(x){}S.casas=S.casas.filter(x=>x.id!==c.id);S.casa=loadCasa(S.casas[0].id)||casaEjemplo();S.ei=0;save();render()});
   $('aside').innerHTML=`<div class="lab">Resumen</div><div class="big">${esc(c.nombre)}</div><div class="hint">${c.espacios.length} espacios · ${c.conexiones.filter(k=>k.seVen).length} conexiones que se ven</div>
     <div class="list">${c.espacios.map(e=>{const a=ambiente(e);return `<div class="card"><b style="font-size:13px">${esc(e.nombre)}</b><div style="font-size:12px;color:var(--mut);line-height:1.45">${TIPOS[e.tipo]} · humedad ${a.humedad}${a.calor.length?' · calefacción':''}${a.fuego.length?' · fuego':''}${a.ventanas.length?' · luz del '+[...new Set(a.ventanas.map(v=>CNAME[v.orient]))].join(' y '):''}</div></div>`}).join('')}</div>
-    <div class="note">${c.perfil.coords?'Con la ubicación, las horas de sol de cada ventana se calculan con la trayectoria real del sol (sin edificios: márcalos en cada ventana).':'Sin ubicación, la luz se estima por la orientación de las ventanas. Ponla en «Perfil de la casa».'}</div>`;
+    <div class="note">${c.perfil.coords?(c.perfil.horizonte?'Las horas de sol de cada ventana usan la trayectoria real del sol y los edificios del Catastro de alrededor.':'Con la ubicación, las horas de sol de cada ventana se calculan con la trayectoria real del sol. Trae los edificios del entorno para que cuenten lo que tapan.'):'Sin ubicación, la luz se estima por la orientación de las ventanas. Ponla en «Perfil de la casa».'}</div>`;
 }
 async function exportCasa(){save();const c=S.casa,tex={};for(const e of c.espacios)for(const i of e.items)if(i.tex&&!tex[i.tex]){try{const b=await texGet(i.tex);if(b)tex[i.tex]=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)})}catch(x){}}
   const blob=new Blob([JSON.stringify({app:'espacio',v:1,casa:c,texturas:tex},null,1)],{type:'application/json'}),fn=(c.nombre.replace(/[\\/:*?"<>|]/g,'').trim()||'casa')+'.espacio.json';
