@@ -12,6 +12,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 <title>Espacio · Distribución de habitaciones</title>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -114,7 +115,7 @@ h2{margin:0;font-size:15px;font-weight:800}
     <div class="logo"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="1" y="1" width="28" height="28" rx="8" fill="#1F6F55"/><path d="M8 8h14v14H8z M8 15h7v7" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg><span>Espacio</span></div>
     <select id="spaceSel" class="pill" aria-label="Espacio"></select>
     <nav class="tabs" aria-label="Vistas">
-      <button data-tab="plan">Planta</button><button data-tab="elev">Alzado</button><button data-tab="rules">Reglas</button><button data-tab="casa">Casa</button>
+      <button data-tab="plan">Planta</button><button data-tab="elev">Alzado</button><button data-tab="tres">3D</button><button data-tab="rules">Reglas</button><button data-tab="casa">Casa</button>
     </nav>
     <div class="row" style="gap:4px"><button class="ur" id="bUndo" aria-label="Deshacer" title="Deshacer">↶</button><button class="ur" id="bRedo" aria-label="Rehacer" title="Rehacer">↷</button></div>
     <button class="score" id="scoreBtn" aria-label="Ver puntuación"><span class="ring" id="ring"><span id="ringN">–</span></span><span class="sl" style="font-size:13px;font-weight:600;color:var(--ink2)">Armonía</span></button>
@@ -127,6 +128,7 @@ h2{margin:0;font-size:15px;font-weight:800}
 </div>
 <div id="sheet" class="sheet hide"></div>
 <div id="toast"></div>
+<input type="file" id="scanIn" class="hide">
 <input type="file" id="fileIn" accept=".json,application/json" class="hide">
 <script>
 'use strict';
@@ -262,7 +264,7 @@ function boot(){
   if(!c&&S.casas.length)for(const m of S.casas){c=loadCasa(m.id);if(c)break}
   if(!c){c=casaEjemplo();S.casas=[]}
   S.casa=c;let ui={};try{ui=JSON.parse(lsGet(K.ui))||{}}catch(e){}
-  S.tab=['plan','elev','rules','casa'].includes(ui.tab)?ui.tab:'plan';S.wall=SIDES.includes(ui.wall)?ui.wall:'b';
+  S.tab=['plan','elev','tres','rules','casa'].includes(ui.tab)?ui.tab:'plan';S.wall=SIDES.includes(ui.wall)?ui.wall:'b';
   S.ei=Math.max(0,c.espacios.findIndex(e=>e.id===ui.esp));save();
 }
 
@@ -402,8 +404,21 @@ function render(){
   document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));
   $('ring').style.background=`conic-gradient(${scoreColor(sc)} ${sc*3.6}deg,#E6E9E3 0)`;$('ringN').textContent=sc;
   $('spaceSel').innerHTML=S.casa.espacios.map((x,i)=>`<option value="${i}"${i===S.ei?' selected':''}>${esc(x.nombre)} · ${fmt(x.L/100,2)} × ${fmt(x.W/100,2)} m</option>`).join('')+'<option value="+">＋ Nuevo espacio…</option>';
-  ({plan:renderPlan,elev:renderElev,rules:renderRules,casa:renderCasa})[S.tab](e,rs,sc);
+  if(S.tab!=='tres'&&V3){V3.dispose();V3=null}
+  ({plan:renderPlan,elev:renderElev,tres:renderTres,rules:renderRules,casa:renderCasa})[S.tab](e,rs,sc);
 }
+
+/* ---------- escaneo 3D (módulo aparte, se carga al usarlo) ---------- */
+let SCM=null;const scanMod=async()=>SCM||(SCM=await import('./escaneo.js'));
+S.top={key:null,url:null,w:0,h:0,loading:null};
+function topFor(e){const sc=e.escaneo;if(!sc||!sc.id)return null;const key=sc.id+'@'+(sc.corte||1.3);if(S.top.key===key&&S.top.url)return S.top;
+  if(S.top.loading!==key){S.top.loading=key;scanMod().then(M=>M.planta(sc.id,sc.corte||1.3)).then(t=>{if(S.top.url)URL.revokeObjectURL(S.top.url);S.top={key,url:t.url,w:t.w,h:t.h,loading:null};if(S.tab==='plan'&&E().escaneo?.id===sc.id)drawPlan(E(),rules(E()))}).catch(x=>{S.top.loading=null;toast('No se pudo leer el escaneo guardado: vuelve a abrir el archivo')})}
+  return null}
+async function importScan(file){if(!file)return;const e=E();toast('Abriendo el escaneo…');
+  try{const M=await scanMod(),r=await M.importar(file);const old=e.escaneo;e.escaneo={id:r.id,nombre:r.nombre,ancho:r.ancho,fondo:r.fondo,alto:r.alto,rot:0,dx:0,dy:0,corte:1.3,op:.85,ver:true};
+    if(old&&old.id&&!S.casa.espacios.some(x=>x!==e&&x.escaneo?.id===old.id))M.borrar(old.id).catch(()=>{});
+    S.moveScan=true;save();render();toast(`Escaneo de ${fmt(r.ancho/100,1)} × ${fmt(r.fondo/100,1)} m abierto. Muévelo y gíralo hasta que encaje con las paredes`)}
+  catch(x){console.warn(x);toast('No se pudo abrir: usa un archivo GLB, glTF o el .zip que exporta la app de escaneo')}}
 
 /* ---------- planta ---------- */
 let svgEl=null;
@@ -421,6 +436,8 @@ function renderPlan(e,rs,sc){
   drawPlan(e,rs);
   renderPlanAside(e,rs,sc);
 }
+function scanImg(e){const sc=e.escaneo;if(!sc||!sc.ver)return '';const t=topFor(e);if(!t)return '';const cx=t.w/2,cy=t.h/2;
+  return `<g transform="translate(${sc.dx||0} ${sc.dy||0}) rotate(${sc.rot||0} ${cx} ${cy})" opacity="${sc.op??.85}" pointer-events="none"><image href="${t.url}" x="0" y="0" width="${t.w}" height="${t.h}" preserveAspectRatio="none"/>${S.moveScan?`<rect x="0" y="0" width="${t.w}" height="${t.h}" fill="none" stroke="#1F6F55" stroke-width="3" stroke-dasharray="12 8"/>`:''}</g>`}
 function warnIds(rs){const w={};rs.forEach(r=>{if(r.off)return;if(r.st==='bad'||(r.st==='warn'&&r.ids.length<=2))r.ids.forEach(id=>w[id]=1)});return w}
 function drawPlan(e,rs){
   const st=$('stage');if(!st)return;
@@ -430,7 +447,7 @@ function drawPlan(e,rs){
   let h=`<defs><pattern id="g" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" fill="none" stroke="#EEF1EC" stroke-width="${fs*.08}"/></pattern>
   <pattern id="q" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#F6F6F4"/><rect width="6" height="12" fill="#ECECE8"/></pattern></defs>
   <rect x="${-wt}" y="${-wt}" width="${e.L+wt*2}" height="${e.W+wt*2}" fill="#24312C" rx="${wt*.4}"/>
-  <rect x="0" y="0" width="${e.L}" height="${e.W}" fill="#fff"/><rect x="0" y="0" width="${e.L}" height="${e.W}" fill="url(#g)" data-bg="1"/>
+  <rect x="0" y="0" width="${e.L}" height="${e.W}" fill="#fff"/>${scanImg(e)}<rect x="0" y="0" width="${e.L}" height="${e.W}" fill="url(#g)" data-bg="1"/>${e.escaneo?.ver?`<rect x="${-wt/2}" y="${-wt/2}" width="${e.L+wt}" height="${e.W+wt}" fill="none" stroke="#24312C" stroke-width="${wt}" opacity=".8" pointer-events="none"/>`:''}
   <text x="${e.L/2}" y="${-wt-fs*1.1}" font-size="${fs}" font-weight="600" fill="#56615B" text-anchor="middle">${fmt(e.L)} cm · ${CNAME[compassOf(e,'t')]}</text>
   <text x="${-wt-fs*1.1}" y="${e.W/2}" font-size="${fs}" font-weight="600" fill="#56615B" text-anchor="middle" transform="rotate(-90 ${-wt-fs*1.1} ${e.W/2})">${fmt(e.W)} cm · ${CNAME[compassOf(e,'l')]}</text>
   <text x="${e.L+wt+fs*1.1}" y="${e.W/2}" font-size="${fs*.85}" font-weight="600" fill="#9AA59F" text-anchor="middle" transform="rotate(90 ${e.L+wt+fs*1.1} ${e.W/2})">${CNAME[compassOf(e,'r')]}</text>
@@ -493,6 +510,7 @@ const patFill=(i,base,vertical)=>i.dibujo&&i.dibujo!=='liso'?`url(#p${i.id}${ver
 function toCm(ev){const p=svgEl.createSVGPoint();p.x=ev.clientX;p.y=ev.clientY;const m=svgEl.getScreenCTM();return m?p.matrixTransform(m.inverse()):{x:0,y:0}}
 function bindPlan(){
   svgEl.onpointerdown=ev=>{const e=E(),g=ev.target.closest('[data-id],[data-oid],[data-rs]');const p=toCm(ev);
+    if(!g&&S.moveScan&&e.escaneo?.ver){try{svgEl.setPointerCapture(ev.pointerId)}catch(x){}S.drag={kind:'scan',p0:p,o:{x:e.escaneo.dx||0,y:e.escaneo.dy||0},moved:false};return}
     if(!g){if(S.sel){S.sel=null;S.hi=[];render()}return}
     try{svgEl.setPointerCapture(ev.pointerId)}catch(x){}
     if(g.dataset.rs){const i=e.items.find(q=>q.id===g.dataset.rs);S.drag={kind:'rs',id:i.id,p0:p,o:{...eff(i)}};return}
@@ -504,6 +522,7 @@ function bindPlan(){
       // imán a las paredes
       if(Math.abs(d.o.x+dx)<8)nx=0;if(Math.abs(d.o.y+dy)<8)ny=0;if(Math.abs(e.L-(d.o.x+dx+x.w))<8)nx=e.L-x.w;if(Math.abs(e.W-(d.o.y+dy+x.d))<8)ny=e.W-x.d;
       i.x=clamp(nx,0,Math.max(0,e.L-x.w));i.y=clamp(ny,0,Math.max(0,e.W-x.d))}
+    else if(d.kind==='scan'){e.escaneo.dx=Math.round(d.o.x+dx);e.escaneo.dy=Math.round(d.o.y+dy)}
     else if(d.kind==='o'){const a=e.aberturas.find(q=>q.id===d.id),horiz=a.lado==='t'||a.lado==='b';a.pos=clamp(snap(d.o+(horiz?dx:dy)),0,wallLen(e,a.lado)-a.ancho)}
     else if(d.kind==='rs'){const i=e.items.find(q=>q.id===d.id);let w=clamp(snap(d.o.w+dx),10,e.L-i.x),dd=clamp(snap(d.o.d+dy),5,e.W-i.y);if(i.rot%180){i.d=w;i.w=dd}else{i.w=w;i.d=dd}}
     liveUpdate()};
@@ -539,7 +558,7 @@ function renderPlanAside(e,rs,sc){
       <label class="field">Arriba del plano mira al<select id="eArr">${COMPASS.map(c=>`<option value="${c}"${c===e.arriba?' selected':''}>${CNAME[c][0].toUpperCase()+CNAME[c].slice(1)}</option>`).join('')}</select></label></div>
       <div class="list">${stepper('L','Largo',e.L,100,3000)}${stepper('W','Ancho',e.W,100,3000)}${stepper('H','Alto',e.H,180,600)}</div>
       <label class="field">Color de las paredes<input type="color" id="eColor" value="${e.color||'#EBE6DC'}"></label>
-      <div class="note">Mide con cinta el largo, el ancho y el alto: mandan sobre todo lo demás. Toca un mueble para editarlo, o una puerta o ventana para moverla.</div><div class="sep"></div>`}
+      <div class="note">Mide con cinta el largo, el ancho y el alto: mandan sobre todo lo demás. Toca un mueble para editarlo, o una puerta o ventana para moverla.</div><div class="sep"></div>${scanPanel(e)}`}
   const on=rs.filter(r=>!r.off),nOk=on.filter(r=>r.st==='ok').length,nW=on.filter(r=>r.st==='warn').length,nB=on.filter(r=>r.st==='bad').length;
   const iss=on.filter(r=>r.st!=='ok').sort((x,y)=>(x.st==='bad'?0:1)-(y.st==='bad'?0:1)).slice(0,3);
   h+=`<div class="between"><h2>Revisión rápida</h2><button class="btn" style="border:0;height:36px;color:var(--acc);font-weight:700" id="goRules">Ver todas</button></div>
@@ -548,6 +567,16 @@ function renderPlanAside(e,rs,sc){
     ${iss.length?'':'<div style="font-size:13px;color:var(--acc);font-weight:600">Todo dentro de las referencias.</div>'}`;
   a.innerHTML=h;bindAside(e);
 }
+function scanPanel(e){const sc=e.escaneo;
+  if(!sc)return `<div class="list"><h2>Escaneo 3D</h2><div class="hint" style="font-size:12px;line-height:1.45">Abre un escaneo LiDAR (GLB, glTF o el .zip de Polycam) para ver la habitación real debajo del plano y en la vista 3D.</div><button class="btn" id="sOpen">Abrir escaneo…</button></div><div class="sep"></div>`;
+  return `<div class="list"><div class="between"><h2>Escaneo 3D</h2><button class="tog ${sc.ver?'on':''}" id="sVer">${sc.ver?'Visible':'Oculto'}</button></div>
+    <div class="hint" style="font-size:12px">${esc(sc.nombre)} · ${fmt(sc.ancho/100,1)} × ${fmt(sc.fondo/100,1)} m</div>
+    <button class="btn ${S.moveScan?'acc':''}" id="sMove">${S.moveScan?'Listo: dejar de mover el escaneo':'Mover el escaneo con el dedo'}</button>
+    ${stepper('srot','Giro (grados)',sc.rot||0,-180,180)}
+    <div class="grid2"><button class="btn" data-srot="-90">↺ 90°</button><button class="btn" data-srot="90">↻ 90°</button></div>
+    ${stepper('scorte','Corte (cm del suelo)',Math.round((sc.corte||1.3)*100),30,250)}
+    <label class="field">Transparencia<input type="range" id="sOp" min="20" max="100" value="${Math.round((sc.op??.85)*100)}" style="height:32px;border:0;padding:0"></label>
+    <div class="grid2"><button class="btn" id="sOpen">Cambiar archivo</button><button class="btn red" id="sDel">Quitar</button></div></div><div class="sep"></div>`}
 function rgbHex(c){return /^#[0-9a-f]{6}$/i.test(c)?c:'#cccccc'}
 function bindAside(e){
   const a=$('aside'),it=e.items.find(i=>i.id===S.sel),op=e.aberturas.find(o=>o.id===S.sel);
@@ -557,10 +586,12 @@ function bindAside(e){
   const setNum=(key,v)=>{v=Math.round(+v);if(!isFinite(v))return;
     if(it){if(key==='pulgadas'){it.pulgadas=clamp(v,20,120)}else{it[key]=clamp(v,key==='h'?1:5,1000);const x=eff(it);it.x=clamp(it.x,0,Math.max(0,e.L-x.w));it.y=clamp(it.y,0,Math.max(0,e.W-x.d))}}
     else if(op){if(key==='pos')op.pos=clamp(v,0,wallLen(e,op.lado)-op.ancho);else if(key==='ancho'){op.ancho=clamp(v,30,wallLen(e,op.lado));op.pos=clamp(op.pos,0,wallLen(e,op.lado)-op.ancho)}else op[key]=clamp(v,0,600)}
+    else if(key==='srot'){e.escaneo.rot=((v+540)%360)-180}
+    else if(key==='scorte'){e.escaneo.corte=clamp(v,30,250)/100}
     else{e[key]=clamp(v,key==='H'?180:100,3000);fitRoom(e)}
     commit()};
-  a.querySelectorAll('[data-inc]').forEach(b=>b.onclick=()=>{const k=b.dataset.inc,cur=+(a.querySelector(`[data-num="${k}"]`).value);setNum(k,cur+(k==='pulgadas'?1:5))});
-  a.querySelectorAll('[data-dec]').forEach(b=>b.onclick=()=>{const k=b.dataset.dec,cur=+(a.querySelector(`[data-num="${k}"]`).value);setNum(k,cur-(k==='pulgadas'?1:5))});
+  a.querySelectorAll('[data-inc]').forEach(b=>b.onclick=()=>{const k=b.dataset.inc,cur=+(a.querySelector(`[data-num="${k}"]`).value);setNum(k,cur+(k==='pulgadas'||k==='srot'?1:5))});
+  a.querySelectorAll('[data-dec]').forEach(b=>b.onclick=()=>{const k=b.dataset.dec,cur=+(a.querySelector(`[data-num="${k}"]`).value);setNum(k,cur-(k==='pulgadas'||k==='srot'?1:5))});
   a.querySelectorAll('[data-num]').forEach(n=>{n.onchange=()=>setNum(n.dataset.num,n.value);n.onkeydown=ev=>{if(ev.key==='Enter')n.blur()}});
   if(it){$('iName').onchange=ev=>{const v=ev.target.value.trim();it.nombre=v&&v!==CI(it).n?v:'';commit()};
     $('iColor').onchange=ev=>{it.color=ev.target.value;commit()};$('iDib').onchange=ev=>{it.dibujo=ev.target.value==='liso'?'':ev.target.value;if(it.dibujo&&!it.color)it.color=rgbHex(KC[CI(it).k].bg);commit()};
@@ -574,9 +605,16 @@ function bindAside(e){
     a.querySelectorAll('[data-abre]').forEach(b=>b.onclick=()=>{op.abre=b.dataset.abre;commit()});
     $('oHinge')&&($('oHinge').onclick=()=>{op.bisagra=op.bisagra==='b'?'a':'b';commit()});
     $('oDel').onclick=()=>{e.aberturas=e.aberturas.filter(q=>q!==op);S.sel=null;commit()}}
-  else{$('eName').onchange=ev=>{e.nombre=ev.target.value.trim()||'Espacio';commit()};$('eTipo').onchange=ev=>{e.tipo=ev.target.value;commit()};
+  else{bindScan(e);$('eName').onchange=ev=>{e.nombre=ev.target.value.trim()||'Espacio';commit()};$('eTipo').onchange=ev=>{e.tipo=ev.target.value;commit()};
     $('eArr').onchange=ev=>{e.arriba=ev.target.value;commit()};$('eColor').onchange=ev=>{e.color=ev.target.value;commit()}}
 }
+function bindScan(e){const sc=e.escaneo,commit=()=>{save();render()};
+  $('sOpen')&&($('sOpen').onclick=()=>$('scanIn').click());if(!sc)return;
+  $('sVer').onclick=()=>{sc.ver=!sc.ver;if(!sc.ver)S.moveScan=false;commit()};
+  $('sMove').onclick=()=>{S.moveScan=!S.moveScan;if(S.moveScan)sc.ver=true;render();if(S.moveScan)toast('Arrastra el escaneo por zonas sin muebles. Gíralo con los botones del panel')};
+  document.querySelectorAll('[data-srot]').forEach(b=>b.onclick=()=>{sc.rot=(((sc.rot||0)+ +b.dataset.srot)+540)%360-180;commit()});
+  $('sOp').oninput=ev=>{sc.op=+ev.target.value/100;drawPlan(e,rules(e))};$('sOp').onchange=()=>save();
+  $('sDel').onclick=()=>{const id=sc.id;delete e.escaneo;S.moveScan=false;commit();if(!S.casa.espacios.some(x=>x.escaneo?.id===id))scanMod().then(M=>M.borrar(id)).catch(()=>{});toast('Escaneo quitado')}}
 function fitRoom(e){e.items.forEach(i=>{const x=eff(i);i.x=clamp(i.x,0,Math.max(0,e.L-x.w));i.y=clamp(i.y,0,Math.max(0,e.W-x.d))});e.aberturas.forEach(a=>{a.ancho=Math.min(a.ancho,wallLen(e,a.lado));a.pos=clamp(a.pos,0,wallLen(e,a.lado)-a.ancho)})}
 function addItem(t){const e=E(),n=mueble(t,0,0);const c=CAT[t];
   // los elementos de pared se colocan pegados a la pared de abajo; el resto, en el centro
@@ -696,6 +734,26 @@ async function exportCasa(){save();const c=S.casa,blob=new Blob([JSON.stringify(
 $('fileIn').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;let d;try{d=JSON.parse(await f.text());if(d.app!=='espacio'||!d.casa?.espacios)throw 0}catch(x){toast('Ese archivo no es una casa de Espacio');return}
   save();const c=normCasa(d.casa);if(S.casas.some(x=>x.id===c.id)){if(!confirm('Ya tienes «'+c.nombre+'». ¿Sustituirla por la del archivo? (Cancelar = abrirla como copia)')){c.id=uid();c.nombre+=' (copia)'}}
   S.casa=c;S.ei=0;S.sel=null;save();render();toast('Casa «'+c.nombre+'» abierta')};
+
+$('scanIn').onchange=ev=>{const f=ev.target.files[0];ev.target.value='';importScan(f)};
+
+/* ---------- 3D ---------- */
+let V3=null;
+function renderTres(e){
+  const m=$('main');
+  m.innerHTML=`<div class="between" style="min-height:36px"><div class="hint">Un dedo gira · dos dedos acercan y desplazan</div><div class="row"><button class="chipbtn" data-v="general">General</button><button class="chipbtn" data-v="arriba">Desde arriba</button><button class="chipbtn" data-v="dentro">Desde dentro</button></div></div><div class="stage" id="s3" style="border-radius:16px;overflow:hidden;background:#fff"></div>`;
+  const sc=e.escaneo;
+  $('aside').innerHTML=`<div class="lab">3D</div><div class="big">${esc(e.nombre)}</div><div class="hint">${fmt(e.L/100,2)} × ${fmt(e.W/100,2)} × ${fmt(e.H/100,2)} m</div>
+    ${sc?`<div class="note">Se ve el escaneo real con los muebles del plano encima, semitransparentes. Si no encajan, colócalo en la planta con «Mover el escaneo».</div>`:`<div class="note">Sin escaneo, los muebles se ven como volúmenes con su color. Con un escaneo LiDAR se ve la habitación real.</div><button class="btn" id="sOpen3">Abrir escaneo…</button>`}
+    ${sc?`<button class="tog ${S.items3!==false?'on':''}" id="t3i" style="height:44px">${S.items3!==false?'Muebles del plano: visibles':'Muebles del plano: ocultos'}</button>`:''}
+    <div class="hint" style="font-size:12px;line-height:1.45">Fase actual: volúmenes sencillos. Más adelante, cada mueble llevará el aspecto sacado de tus fotos.</div>`;
+  $('sOpen3')&&($('sOpen3').onclick=()=>$('scanIn').click());
+  $('t3i')&&($('t3i').onclick=()=>{S.items3=S.items3===false;render()});
+  if(V3){V3.dispose();V3=null}
+  const el=$('s3');el.innerHTML='<div class="hint" style="padding:20px">Cargando 3D…</div>';
+  scanMod().then(M=>M.ver3d(el,e,{scan:sc&&sc.ver!==false?sc:null,kind:i=>CI(i).k,items:S.items3!==false})).then(v=>{if(S.tab!=='tres'){v.dispose();return}V3=v;m.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>v.vista(b.dataset.v))})
+    .catch(x=>{console.warn(x);el.innerHTML='<div class="note" style="margin:20px">No se pudo abrir la vista 3D en este navegador.</div>'});
+}
 
 /* ---------- arranque ---------- */
 boot();render();syncUndo();
