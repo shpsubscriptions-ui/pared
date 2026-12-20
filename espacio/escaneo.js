@@ -27,6 +27,18 @@ const loader=new GLTFLoader();
 const parse=buf=>new Promise((res,rej)=>loader.parse(buf,'',res,rej));
 function prep(scene){scene.traverse(o=>{if(o.isMesh){const m=Array.isArray(o.material)?o.material[0]:o.material;
   o.material=new THREE.MeshBasicMaterial({map:m&&m.map||null,color:m&&m.map?0xffffff:(m&&m.color?m.color:0xcccccc),side:THREE.DoubleSide})}});return scene}
+// muro: parte maciza desde el suelo y, encima, cristal o varillas con travesaños
+function muro3d(grp,i,ew,ed){const H=i.h/100,mh=Math.min(H,Math.max(0,(i.mh??i.h)/100)),cx=i.x/100+ew/2,cz=i.y/100+ed/2,hz=ew>=ed,len=hz?ew:ed;
+  const caja=(sx,sy,sz,y,mat,dx=0,dz=0)=>{const g=new THREE.BoxGeometry(sx,sy,sz),m=new THREE.Mesh(g,mat);m.position.set(cx+dx,y,cz+dz);grp.add(m);return m};
+  const metal=new THREE.MeshLambertMaterial({color:0x2E3438}),r=.018;
+  if(mh>.005){const m=caja(ew,mh,ed,mh/2,new THREE.MeshLambertMaterial({color:i.color?new THREE.Color(i.color):0xE7E3DB}));const l=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),new THREE.LineBasicMaterial({color:0x26302B,transparent:true,opacity:.35}));l.position.copy(m.position);grp.add(l)}
+  const up=H-mh;if(up<=.005)return;
+  if(i.arr!=='varillas')caja(hz?ew:.012,up,hz?.012:ed,mh+up/2,new THREE.MeshLambertMaterial({color:0xA9D3E6,transparent:true,opacity:.3,side:THREE.DoubleSide,depthWrite:false}));
+  caja(hz?ew:r,r,hz?r:ed,H-r/2,metal);if(!mh)caja(hz?ew:r,r,hz?r:ed,r/2,metal);
+  [-len/2+r/2,len/2-r/2].forEach(t=>caja(r,up,r,mh+up/2,metal,hz?t:0,hz?0:t));
+  const sep=((i.vsep||(i.arr==='varillas'?12:0))/100);if(sep>0){const n=Math.max(1,Math.round(len/sep));for(let k=1;k<n;k++){const t=-len/2+len*k/n;caja(.012,up,.012,mh+up/2,metal,hz?t:0,hz?0:t)}}
+  String(i.trav||'').split(/[,; ]+/).map(Number).filter(v=>v/100>mh&&v/100<H).forEach(v=>caja(hz?ew:r,r,hz?r:ed,v/100,metal))}
+
 // suelo: altura por debajo de la cual queda el 3 % de los vértices (evita el ruido de abajo)
 function floorY(scene){const ys=[];scene.updateMatrixWorld(true);const v=new THREE.Vector3();
   scene.traverse(o=>{if(!o.isMesh)return;const a=o.geometry.attributes.position,st=Math.max(1,Math.floor(a.count/40000));for(let i=0;i<a.count;i+=st){v.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld);ys.push(v.y)}});
@@ -58,7 +70,7 @@ export async function planta(id,corte=1.3){const key=id+':top:'+corte;const old=
   const w=Math.round(W*100),h=Math.round(H*100);await put(id+':top',{key,blob,w,h});return {url:URL.createObjectURL(blob),w,h}}
 
 /* ---------- vista 3D ---------- */
-const KCOL={seat:0x8FB5A2,chair:0x8FB5A2,table:0xC9A57A,dining:0xC9A57A,desk:0xC9A57A,night:0xC9A57A,bed:0xB7AEDA,store:0xB9B9D3,tv:0x9C9CC0,lamp:0xF2D48A,rug:0xE9DCC8,curtain:0xD9C6DE,plant:0x7FB069,deco:0xCCD3D8,fixed:0xBFC4C1};
+const KCOL={seat:0x8FB5A2,chair:0x8FB5A2,table:0xC9A57A,dining:0xC9A57A,desk:0xC9A57A,night:0xC9A57A,bed:0xB7AEDA,store:0xB9B9D3,tv:0x9C9CC0,lamp:0xF2D48A,rug:0xE9DCC8,curtain:0xD9C6DE,plant:0x7FB069,deco:0xCCD3D8,fixed:0xBFC4C1,wall:0xE7E3DB};
 /**
  * Muestra en «el» el espacio en 3D: paredes y muebles del plano y, si hay, el escaneo colocado debajo.
  * map(xcm,ycm) → coordenadas del escaneo (m) según cómo se haya colocado en la planta.
@@ -87,6 +99,7 @@ export async function ver3d(el,e,opts){
   // muebles como volúmenes con su color
   const showItems=opts.items!==false;
   if(showItems)e.items.filter(i=>i.st!=='quitar').forEach(i=>{const k=opts.kind(i),ew=(i.rot%180?i.d:i.w)/100,ed=(i.rot%180?i.w:i.d)/100,hh=Math.max(.01,i.h/100);
+    if(k==='wall'){muro3d(grp,i,ew,ed);return}
     const col=i.color?new THREE.Color(i.color):new THREE.Color(KCOL[k]||0xcccccc);
     const geo=k==='lamp'||k==='plant'?new THREE.CylinderGeometry(Math.min(ew,ed)/2,Math.min(ew,ed)/2*(k==='plant'?.6:.3),hh,24):new THREE.BoxGeometry(ew,hh,ed);
     const base={color:col,transparent:!!scanObj,opacity:scanObj?.45:1};let mat=new THREE.MeshLambertMaterial(base);
