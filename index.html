@@ -117,7 +117,9 @@ aside p{font-size:13px;color:var(--mute);margin:0 0 8px}
 .th img{height:100%;display:block;pointer-events:none;-webkit-user-drag:none}
 .th .del{position:absolute;right:4px;top:4px;min-width:28px;height:28px;min-height:0;padding:0 6px;border-radius:14px;background:rgba(0,0,0,.55);color:#fff;border:0;font-size:13px}
 .th .del.arm{background:var(--acc)}
-.th .pal{position:absolute;left:5px;bottom:5px;display:flex;gap:2px}
+.th .tg{position:absolute;left:4px;bottom:4px;max-width:calc(100% - 8px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;height:24px;min-height:0;padding:0 8px;border-radius:12px;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:11.5px;line-height:24px}
+.th .tg.auto{background:rgba(255,255,255,.85);color:#333;font-style:italic}
+.th .pal{position:absolute;left:5px;bottom:33px;display:flex;gap:2px}
 .th .pal i{width:11px;height:11px;border-radius:50%;border:1px solid rgba(255,255,255,.8)}
 .th.used::after{content:"";position:absolute;inset:0;border:3px solid var(--acc);border-radius:6px;pointer-events:none}
 .empty{color:var(--mute);font-size:14px;padding:0 8px;max-width:520px}
@@ -342,6 +344,7 @@ body.hasbar #stats{display:none}
   <div id="libtools">
     <label class="btn pri" for="file">Añadir fotos</label>
     <input type="file" id="file" accept="image/*" multiple hidden>
+    <button id="bTags">Tipo de cada foto</button>
     <button id="bDir">Elegir carpeta</button>
     <button id="bRescan" hidden>Actualizar carpeta</button>
     <input type="file" id="dirIn" webkitdirectory multiple hidden>
@@ -351,6 +354,7 @@ body.hasbar #stats{display:none}
       <option value="unused">Sin usar en esta composición</option>
       <option value="land">Horizontales</option>
       <option value="port">Verticales</option>
+      <option value="notag">Sin tipo marcado</option>
     </select>
     <button id="bSamples" hidden>Quitar ejemplos</button>
     <small id="libMsg"></small>
@@ -386,7 +390,7 @@ body.hasbar #stats{display:none}
 </div></div>
 <div id="tags"><div class="mbox">
   <div class="mhead"><h2>Tipo de tus fotos</h2><button id="tagsClose" class="pri">Listo</button></div>
-  <p>Toca el tipo debajo de cada foto. «(auto)» es lo que la app ha deducido sola: acierta con paisajes y detalles, pero no reconoce personas ni ciudad. También puedes cambiarlo tocando un cuadro, en el panel Componer.</p>
+  <p>Toca el tipo debajo de cada foto. «(auto)» es lo que la app ha deducido sola: acierta con paisajes y detalles, pero no reconoce personas ni ciudad. También puedes cambiarlo tocando la etiqueta de cada miniatura, abajo en tus fotos (con «?» = deducido), o tocando un cuadro, en el panel Componer.</p>
   <div class="row"><label class="ck"><input type="checkbox" id="tagsUn"> Ver solo las que no he marcado</label></div>
   <div id="tagsList" class="tglist"></div>
 </div></div>
@@ -1199,14 +1203,14 @@ for(const t of['gesturestart','gesturechange'])document.addEventListener(t,e=>e.
 
 /* ---------- biblioteca ---------- */
 function renderLib(){const c=C(),used=new Set(c.frames.map(f=>f.photo)),sp=S.byId[primary()?.photo];let P=[...S.photos].sort((a,b)=>b.added-a.added);
-  if(S.lib==='color'&&sp)P.sort((a,b)=>dist(a,sp)-dist(b,sp));else if(S.lib==='land')P=P.filter(p=>p.w>p.h*1.05);else if(S.lib==='port')P=P.filter(p=>p.h>p.w*1.05);else if(S.lib==='unused')P=P.filter(p=>!used.has(p.id));
-  $('thumbs').innerHTML=P.length?P.map(p=>`<div class="th${used.has(p.id)?' used':''}" data-id="${p.id}" title="${esc(p.name)}"><img src="${p.turl}" alt="${esc(p.name)}"><span class="pal">${p.pal.map(v=>`<i style="background:${v}"></i>`).join('')}</span><button class="del" data-del="${p.id}" aria-label="Quitar foto">×</button></div>`).join('')
+  if(S.lib==='color'&&sp)P.sort((a,b)=>dist(a,sp)-dist(b,sp));else if(S.lib==='land')P=P.filter(p=>p.w>p.h*1.05);else if(S.lib==='port')P=P.filter(p=>p.h>p.w*1.05);else if(S.lib==='unused')P=P.filter(p=>!used.has(p.id));else if(S.lib==='notag')P=P.filter(p=>!p.tag);
+  $('thumbs').innerHTML=P.length?P.map(p=>`<div class="th${used.has(p.id)?' used':''}" data-id="${p.id}" title="${esc(p.name)}"><img src="${p.turl}" alt="${esc(p.name)}"><button class="tg${p.tag?'':' auto'}" data-tg="${p.id}" aria-label="Tipo de foto: toca para cambiar">${CATS[catOf(p)]}${p.tag?'':' ?'}</button><span class="pal">${p.pal.map(v=>`<i style="background:${v}"></i>`).join('')}</span><button class="del" data-del="${p.id}" aria-label="Quitar foto">×</button></div>`).join('')
     :`<p class="empty">${S.photos.length?'Ninguna foto con este filtro.':'Aún no hay fotos. Exporta desde Lightroom en JPG y pulsa «Añadir fotos».'}</p>`;
   if(S.lib==='color'&&!sp&&S.photos.length)libMsg('Selecciona un marco con foto para ordenar por color.');
   $('bSamples').hidden=!S.photos.some(p=>p.sample)}
-$('thumbs').addEventListener('click',e=>{const d=e.target.closest('.del');if(!d)return;e.stopPropagation();
+$('thumbs').addEventListener('click',e=>{const g=e.target.closest('.tg');if(g){e.stopPropagation();const p=S.byId[g.dataset.tg];if(!p)return;const K=Object.keys(CATS);p.tag=p.tag?K[(K.indexOf(p.tag)+1)%K.length]:catOf(p);savePhotoRec(p);renderLib();syncSel();if(!S.tagHint){S.tagHint=1;toast('Tipo: '+CATS[p.tag]+'. Toca otra vez para cambiarlo.')}return}const d=e.target.closest('.del');if(!d)return;e.stopPropagation();
   if(d.classList.contains('arm'))deletePhoto(d.dataset.del);else{d.classList.add('arm');d.textContent='Quitar';setTimeout(()=>{if(d.isConnected){d.classList.remove('arm');d.textContent='×'}},2500)}});
-$('thumbs').addEventListener('pointerdown',e=>{const t=e.target.closest('.th');if(!t||e.target.closest('.del'))return;LD={id:t.dataset.id,sx:e.clientX,sy:e.clientY,on:false,mouse:e.pointerType==='mouse',pid:e.pointerId}});
+$('thumbs').addEventListener('pointerdown',e=>{const t=e.target.closest('.th');if(!t||e.target.closest('.del,.tg'))return;LD={id:t.dataset.id,sx:e.clientX,sy:e.clientY,on:false,mouse:e.pointerType==='mouse',pid:e.pointerId}});
 function libMove(e){if(e.pointerId!==LD.pid)return;const dx=e.clientX-LD.sx,dy=e.clientY-LD.sy;
   if(!LD.on){if(LD.mouse?Math.hypot(dx,dy)>6:(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)*1.2)){LD.on=true;showGhost(S.byId[LD.id]?.turl||'',e)}else return}
   e.preventDefault();moveGhost(e)}
@@ -1340,7 +1344,7 @@ function selAction(ds){const F=selFrames();if(!F.length)return;const c=C(),f=pri
   if(ds.st){const el=$(ds.st);mark();const v=Math.max(0,(parseFloat(el.value)||0)+parseFloat(ds.s));el.value=num(v);applyField(ds.st,v);return}
   if(ds.a==='look'){setMode('crop');zoomToFrame(f);return}
   if(ds.look!==undefined){const p=S.byId[f.photo];if(p){p.look=ds.look||null;savePhotoRec(p);after()}return}
-  if(ds.tag){const p=S.byId[f.photo];if(p){p.tag=ds.tag;savePhotoRec(p);after()}return}
+  if(ds.tag){const p=S.byId[f.photo];if(p){p.tag=ds.tag;savePhotoRec(p);after();renderLib()}return}
   if(ds.a==='dup')return dupSel();if(ds.a==='del')return delSel();if(ds.a==='rot')return rotSel();
   mark();
   if(ds.sz){let[a,h]=ds.sz.split('x').map(Number);for(const g of F){let[x,y]=[a,h];if((g.w>g.h&&y>x)||(g.h>g.w&&x>y))[x,y]=[y,x];setExt(g,x,y)}}
@@ -1578,8 +1582,8 @@ function tagChips(p){const cur=catOf(p);return Object.entries(CATS).map(([k,v])=
 function openTags(){const L=$('tagsUn').checked?S.photos.filter(p=>!p.tag):S.photos;$('tags').classList.add('on');
   $('tagsList').innerHTML=L.length?L.map(p=>`<div class="tgc"><img src="${p.turl}" alt="${esc(p.name)}"><div class="chips">${tagChips(p)}</div></div>`).join(''):'<p>Todas las fotos tienen ya su tipo.</p>'}
 $('tagsList').addEventListener('click',e=>{const b=e.target.closest('[data-tset]');if(!b)return;const p=S.byId[b.dataset.tset];if(!p)return;p.tag=b.dataset.k;savePhotoRec(p);b.parentElement.innerHTML=tagChips(p)});
-$('tagsUn').onchange=openTags;
-$('tagsClose').onclick=()=>{$('tags').classList.remove('on');if($('mix').classList.contains('on'))renderMix();syncSel()};
+$('tagsUn').onchange=openTags;$('bTags').onclick=openTags;
+$('tagsClose').onclick=()=>{$('tags').classList.remove('on');renderLib();if($('mix').classList.contains('on'))renderMix();syncSel()};
 function drawPh(x,img,f,sx,sy,sw,sh,dx,dy,dw,dh){if(!f.gray){x.drawImage(img,sx,sy,sw,sh,dx,dy,dw,dh);return}
   const w=Math.max(1,Math.round(Math.abs(dw*(x.getTransform?.().a||1)))),h=Math.max(1,Math.round(Math.abs(dh*(x.getTransform?.().d||1)))),t=mk(w,h),tx=t.getContext('2d');tx.drawImage(img,sx,sy,sw,sh,0,0,w,h);toGray(t);x.drawImage(t,dx,dy,dw,dh)}
 function toGray(cv){const x=cv.getContext('2d'),d=x.getImageData(0,0,cv.width,cv.height),a=d.data;for(let i=0;i<a.length;i+=4){const v=.2126*a[i]+.7152*a[i+1]+.0722*a[i+2];a[i]=a[i+1]=a[i+2]=v}x.putImageData(d,0,0)}
