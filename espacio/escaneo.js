@@ -28,7 +28,7 @@ const parse=buf=>new Promise((res,rej)=>loader.parse(buf,'',res,rej));
 function prep(scene){scene.traverse(o=>{if(o.isMesh){const m=Array.isArray(o.material)?o.material[0]:o.material;
   o.material=new THREE.MeshBasicMaterial({map:m&&m.map||null,color:m&&m.map?0xffffff:(m&&m.color?m.color:0xcccccc),side:THREE.DoubleSide})}});return scene}
 // muro: parte maciza desde el suelo y, encima, cristal o varillas con travesaños
-function muro3d(grp,i,ew,ed){const H=i.h/100,mh=Math.min(H,Math.max(0,(i.mh??i.h)/100)),cx=i.x/100+ew/2,cz=i.y/100+ed/2,hz=ew>=ed,len=hz?ew:ed;
+function muro3d(grp0,i,ew,ed,rd=0){const grp=new THREE.Group();grp.position.set(i.x/100+ew/2,0,i.y/100+ed/2);grp.rotation.y=rd;grp0.add(grp);const H=i.h/100,mh=Math.min(H,Math.max(0,(i.mh??i.h)/100)),cx=0,cz=0,hz=ew>=ed,len=hz?ew:ed;
   const caja=(sx,sy,sz,y,mat,dx=0,dz=0)=>{const g=new THREE.BoxGeometry(sx,sy,sz),m=new THREE.Mesh(g,mat);m.position.set(cx+dx,y,cz+dz);grp.add(m);return m};
   const metal=new THREE.MeshLambertMaterial({color:0x2E3438}),r=.018;
   if(mh>.005){const m=caja(ew,mh,ed,mh/2,new THREE.MeshLambertMaterial({color:i.color?new THREE.Color(i.color):0xE7E3DB}));const l=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),new THREE.LineBasicMaterial({color:0x26302B,transparent:true,opacity:.35}));l.position.copy(m.position);grp.add(l)}
@@ -98,17 +98,17 @@ export async function ver3d(el,e,opts){
   const edge=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(L,H,W)),new THREE.LineBasicMaterial({color:0x24312C}));edge.position.set(L/2,H/2,W/2);grp.add(edge);
   // muebles como volúmenes con su color
   const showItems=opts.items!==false;
-  if(showItems)e.items.filter(i=>i.st!=='quitar').forEach(i=>{const k=opts.kind(i),ew=(i.rot%180?i.d:i.w)/100,ed=(i.rot%180?i.w:i.d)/100,hh=Math.max(.01,i.h/100);
-    if(k==='wall'){muro3d(grp,i,ew,ed);return}
+  if(showItems)e.items.filter(i=>i.st!=='quitar').forEach(i=>{const k=opts.kind(i),rq=((Math.round((i.rot||0)/90)*90)%360+360)%360,rd=-(((((i.rot||0)%360)+360)%360-rq+540)%360-180)*Math.PI/180,ew=(rq%180?i.d:i.w)/100,ed=(rq%180?i.w:i.d)/100,hh=Math.max(.01,i.h/100);
+    if(k==='wall'){muro3d(grp,i,ew,ed,rd);return}
     const col=i.color?new THREE.Color(i.color):new THREE.Color(KCOL[k]||0xcccccc);
     const geo=k==='lamp'||k==='plant'?new THREE.CylinderGeometry(Math.min(ew,ed)/2,Math.min(ew,ed)/2*(k==='plant'?.6:.3),hh,24):new THREE.BoxGeometry(ew,hh,ed);
     const base={color:col,transparent:!!scanObj,opacity:scanObj?.45:1};let mat=new THREE.MeshLambertMaterial(base);
     const tu=opts.tex&&opts.tex(i);if(tu&&!(k==='lamp'||k==='plant')){const tx=new THREE.TextureLoader().load(tu);tx.colorSpace=THREE.SRGBColorSpace;const fm=new THREE.MeshLambertMaterial({...base,color:0xffffff,map:tx});
       // caras de BoxGeometry: +x, -x, +y, -y, +z, -z. El frente según el giro: 0 → -z, 90 → +x, 180 → +z, 270 → -x
-      const fi={0:5,90:0,180:4,270:1}[i.rot%360];mat=[0,1,2,3,4,5].map(n=>n===fi?fm:(n===2&&k==='rug'?fm:new THREE.MeshLambertMaterial(base)))}
+      const fi={0:5,90:0,180:4,270:1}[rq];mat=[0,1,2,3,4,5].map(n=>n===fi?fm:(n===2&&k==='rug'?fm:new THREE.MeshLambertMaterial(base)))}
     else if(tu){const tx=new THREE.TextureLoader().load(tu);tx.colorSpace=THREE.SRGBColorSpace;mat=new THREE.MeshLambertMaterial({...base,color:0xffffff,map:tx})}
-    const m=new THREE.Mesh(geo,mat);m.position.set(i.x/100+ew/2,hh/2+(opts.z?opts.z(i):0)/100,i.y/100+ed/2);grp.add(m);
-    const ed2=new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0x26302B,transparent:true,opacity:.35}));ed2.position.copy(m.position);grp.add(ed2)});
+    const m=new THREE.Mesh(geo,mat);m.position.set(i.x/100+ew/2,hh/2+(opts.z?opts.z(i):0)/100,i.y/100+ed/2);m.rotation.y=rd;grp.add(m);
+    const ed2=new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0x26302B,transparent:true,opacity:.35}));ed2.position.copy(m.position);ed2.rotation.y=rd;grp.add(ed2)});
   cam.position.set(L/2+Math.max(L,W)*.2,Math.max(L,W)*.9,W/2+Math.max(L,W)*.95);ctl.target.set(L/2,0,W/2);ctl.update();
   // corte del techo: en las vistas general y desde arriba se quita lo que pasa de 2 m
   const cutPlane=new THREE.Plane(new THREE.Vector3(0,-1,0),2.0);r.localClippingEnabled=true;const setCut=on=>{r.clippingPlanes=on&&scanObj?[cutPlane]:[]};setCut(true);

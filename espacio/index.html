@@ -298,7 +298,9 @@ const CI=i=>CAT[i.t];
 const libre=i=>['rug','curtain'].includes(CI(i).k)||!!CI(i).air;
 // altura a la que empieza el objeto: lámparas de techo cuelgan del techo, apliques a 170 cm salvo que se diga otra cosa
 const zOf=(e,i)=>CI(i).air==='techo'?Math.max(0,e.H-i.h):CI(i).air==='pared'?(+i.z||170):0;
-const eff=i=>i.rot%180?{w:i.d,d:i.w}:{w:i.w,d:i.d};
+// giro libre: rq es el cuarto de vuelta más cercano (lo usan las reglas) y rdel lo que falta hasta el giro real (solo dibujo, sombras y 3D)
+const rq=i=>((Math.round((i.rot||0)/90)*90)%360+360)%360,rdel=i=>{let d=(((i.rot||0)%360)+360)%360-rq(i);if(d>180)d-=360;if(d<-180)d+=360;return d};
+const eff=i=>rq(i)%180?{w:i.d,d:i.w}:{w:i.w,d:i.d};
 function box(i){const e=eff(i);return {x0:i.x,y0:i.y,x1:i.x+e.w,y1:i.y+e.d}}
 function ctr(i){const b=box(i);return {x:(b.x0+b.x1)/2,y:(b.y0+b.y1)/2}}
 function gap(a,b){const dx=Math.max(0,b.x0-a.x1,a.x0-b.x1),dy=Math.max(0,b.y0-a.y1,a.y0-b.y1);return dx>0&&dy>0?Math.hypot(dx,dy):Math.max(dx,dy)}
@@ -306,7 +308,9 @@ const overlap=(a,b)=>a.x0<b.x1&&a.x1>b.x0&&a.y0<b.y1&&a.y1>b.y0;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const inside=(p,b)=>p.x>=b.x0&&p.x<=b.x1&&p.y>=b.y0&&p.y<=b.y1;
 // lado del plano al que mira el frente del mueble (rot 0 = mira hacia arriba)
-const frontSide=i=>SIDES[((i.rot%360)/90)|0];
+const frontSide=i=>SIDES[rq(i)/90];
+function rotP(i,x,y){const a=rdel(i)*Math.PI/180,b=box(i),cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2,dx=x-cx,dy=y-cy;return [cx+dx*Math.cos(a)-dy*Math.sin(a),cy+dx*Math.sin(a)+dy*Math.cos(a)]}
+const esquinas=i=>{const b=box(i);return [[b.x0,b.y0],[b.x1,b.y0],[b.x1,b.y1],[b.x0,b.y1]].map(([x,y])=>rotP(i,x,y))};
 const opp={t:'b',b:'t',l:'r',r:'l'};
 function frontPt(i,inset=8){const b=box(i),s=frontSide(i);return s==='t'?{x:(b.x0+b.x1)/2,y:b.y0+inset}:s==='r'?{x:b.x1-inset,y:(b.y0+b.y1)/2}:s==='b'?{x:(b.x0+b.x1)/2,y:b.y1-inset}:{x:b.x0+inset,y:(b.y0+b.y1)/2}}
 // distancia libre desde un lado de una caja hasta el primer obstáculo (o la pared)
@@ -605,7 +609,7 @@ const SOLH=[['<1','#FFF4CF'],['1–2','#FBD978'],['2–4','#F6B640'],['4–6','#
 // escena de sol a una hora: manchas por ventana y sombras de los muebles
 function solEscena(e,est,t){const c=coordsCasa(),sp=solPos(c.lat,ESTACIONES[est].dia,t);if(sp.alt<=0)return {sp,patches:[],sombras:[]};
   const r=rayo(e,sp.az),kk=1/Math.tan(rad(Math.max(sp.alt,3))),hull=pts=>{pts=pts.slice().sort((p,q)=>p[0]-q[0]||p[1]-q[1]);const cr=(o,a2,b2)=>(a2[0]-o[0])*(b2[1]-o[1])-(a2[1]-o[1])*(b2[0]-o[0]),lo=[],up=[];for(const p of pts){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p)}for(const p of pts.slice().reverse()){while(up.length>=2&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p)}return lo.slice(0,-1).concat(up.slice(0,-1))};
-  const sombras=e.items.filter(i=>i.st!=='quitar'&&CI(i).k!=='rug'&&!CI(i).air&&mhDe(i)>5).map(i=>{const b2=box(i),z=zOf(e,i),c4=[[b2.x0,b2.y0],[b2.x1,b2.y0],[b2.x1,b2.y1],[b2.x0,b2.y1]],sh=d=>c4.map(([x,y])=>[x+r.x*d*kk,y+r.y*d*kk]);return hull([...(z?sh(z):c4),...sh(z+mhDe(i))])});
+  const sombras=e.items.filter(i=>i.st!=='quitar'&&CI(i).k!=='rug'&&!CI(i).air&&mhDe(i)>5).map(i=>{const b2=box(i),z=zOf(e,i),c4=esquinas(i),sh=d=>c4.map(([x,y])=>[x+r.x*d*kk,y+r.y*d*kk]);return hull([...(z?sh(z):c4),...sh(z+mhDe(i))])});
   const patches=e.aberturas.filter(a=>a.tipo==='ventana').map(a=>manchaSol(e,a,est,t)).filter(Boolean).map(P=>P.map(q=>[q.x,q.y]));return {sp,patches,sombras}}
 // horas de sol directo en cada punto del suelo (cuadrícula de 15 cm), para una estación o la media del año
 function horasSuelo(e,est){const g=15,ests=est==='anual'?Object.keys(ESTACIONES):[est],nx=Math.ceil(e.L/g),ny=Math.ceil(e.W/g),H2=new Float32Array(nx*ny);
@@ -753,7 +757,7 @@ function drawPlan(e,rs){
       e.aberturas.filter(a=>a.tipo==='ventana').forEach((a,n)=>{h+=`<radialGradient id="glow${n}"><stop offset="0" stop-color="#FFF6D6" stop-opacity="${de?.75:0}"/><stop offset="1" stop-color="#FFF6D6" stop-opacity="0"/></radialGradient>`});
       // sombras de los muebles: su base y su parte alta proyectadas por el rayo de sol
       const r=rayo(e,sp.az),kk=de?1/Math.tan(rad(Math.max(sp.alt,3))):0,hull=pts=>{pts=pts.slice().sort((p,q)=>p[0]-q[0]||p[1]-q[1]);const cr=(o,a2,b2)=>(a2[0]-o[0])*(b2[1]-o[1])-(a2[1]-o[1])*(b2[0]-o[0]),lo=[],up=[];for(const p of pts){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p)}for(const p of pts.slice().reverse()){while(up.length>=2&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p)}return lo.slice(0,-1).concat(up.slice(0,-1))};
-      const sombras=e.items.filter(i=>i.st!=='quitar'&&CI(i).k!=='rug'&&!CI(i).air&&mhDe(i)>5).map(i=>{const b2=box(i),z=zOf(e,i),hh=mhDe(i),c4=[[b2.x0,b2.y0],[b2.x1,b2.y0],[b2.x1,b2.y1],[b2.x0,b2.y1]],sh=d=>c4.map(([x,y])=>[x+r.x*d*kk,y+r.y*d*kk]);return hull([...(z?sh(z):c4),...sh(z+hh)])});
+      const sombras=e.items.filter(i=>i.st!=='quitar'&&CI(i).k!=='rug'&&!CI(i).air&&mhDe(i)>5).map(i=>{const b2=box(i),z=zOf(e,i),hh=mhDe(i),c4=esquinas(i),sh=d=>c4.map(([x,y])=>[x+r.x*d*kk,y+r.y*d*kk]);return hull([...(z?sh(z):c4),...sh(z+hh)])});
       const patches=e.aberturas.filter(a=>a.tipo==='ventana').map(a=>manchaSol(e,a,u.est,u.t)).filter(Boolean);
       h+=`<mask id="sunMask"><rect x="0" y="0" width="${e.L}" height="${e.W}" fill="black"/><g filter="url(#sunSoft)">${patches.map(P=>`<polygon points="${P.map(q=>q.x+','+q.y).join(' ')}" fill="white"/>`).join('')}</g><g filter="url(#shSoft)">${sombras.map(P=>`<polygon points="${P.map(q=>q[0]+','+q[1]).join(' ')}" fill="black"/>`).join('')}</g></mask></defs>`;
       h+=`<g clip-path="url(#rclip)" pointer-events="none">`;
@@ -772,7 +776,7 @@ function drawPlan(e,rs){
   // muebles (alfombras debajo)
   const order=e.items.slice().sort((a,b)=>{const z=i=>CI(i).k==='rug'?0:esFijo(i)?1:i.id===S.sel?9:CI(i).air?6:['lamp','plant'].includes(CI(i).k)?5:3;return z(a)-z(b)});
   order.forEach(i=>{const c=CI(i),k=c.k,col=KC[k],b=box(i),w=b.x1-b.x0,d=b.y1-b.y0,sel=S.sel===i.id,round=k==='lamp'||k==='plant'||c.round,fill=i.st==='quitar'?'url(#q)':(k!=='fixed'?patFill(i,col.bg):col.bg),stroke=sel?'#1F6F55':(hi.has(i.id)?'#C2542C':col.bd);
-    h+=`<g data-id="${i.id}" opacity="${i.st==='quitar'?.6:1}">`;if(k!=='fixed')h+=`<defs>${patDef(i,col.bg)}</defs>`;
+    h+=`<g data-id="${i.id}" opacity="${i.st==='quitar'?.6:1}"${rdel(i)?` transform="rotate(${rdel(i)} ${b.x0+w/2} ${b.y0+d/2})"`:''}>`;if(k!=='fixed')h+=`<defs>${patDef(i,col.bg)}</defs>`;
     if(c.src&&SRC_COL[c.src]&&c.r)h+=`<rect x="${b.x0-c.r}" y="${b.y0-c.r}" width="${w+c.r*2}" height="${d+c.r*2}" rx="${c.r}" fill="${SRC_COL[c.src]}" opacity=".08" pointer-events="none"/>`;
     if(k==='wall')h+=wallSvg(i,b,fs,sel,stroke);
     else if(c.air==='techo')h+=`<ellipse cx="${b.x0+w/2}" cy="${b.y0+d/2}" rx="${w/2}" ry="${d/2}" fill="${fill}" fill-opacity=".55" stroke="${stroke}" stroke-width="${fs*(sel?.18:.1)}" stroke-dasharray="${fs*.3} ${fs*.2}"/><circle cx="${b.x0+w/2}" cy="${b.y0+d/2}" r="${fs*.25}" fill="${stroke}" pointer-events="none"/>`;
@@ -794,7 +798,10 @@ function drawPlan(e,rs){
   if(sofa&&mesa){const bs=box(sofa),bm=box(mesa),ox0=Math.max(bs.x0,bm.x0),ox1=Math.min(bs.x1,bm.x1);if(ox1>ox0){const top=bm.y1<=bs.y0?bm.y1:(bs.y1<=bm.y0?bs.y1:null),bot=bm.y1<=bs.y0?bs.y0:(bs.y1<=bm.y0?bm.y0:null);
     if(top!=null&&bot>top){const x=(ox0+ox1)/2;h+=`<g pointer-events="none"><line x1="${x}" y1="${top}" x2="${x}" y2="${bot}" stroke="#1F6F55" stroke-width="${fs*.12}"/><rect x="${x+fs*.4}" y="${(top+bot)/2-fs*.65}" width="${fs*3.6}" height="${fs*1.3}" rx="${fs*.3}" fill="#1F6F55"/><text x="${x+fs*2.2}" y="${(top+bot)/2}" font-size="${fs*.8}" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">${fmt(bot-top)} cm</text></g>`}}}
   // asa de tamaño
-  const si=e.items.find(i=>i.id===S.sel);if(si){const b=box(si);h+=`<g data-rs="${si.id}"><circle cx="${b.x1}" cy="${b.y1}" r="${fs*1.4}" fill="transparent"/><circle cx="${b.x1}" cy="${b.y1}" r="${fs*.55}" fill="#fff" stroke="#1F6F55" stroke-width="${fs*.2}"/></g>`}
+  const si=e.items.find(i=>i.id===S.sel);if(si){const b=box(si),[rx,ry]=rotP(si,b.x1,b.y1),cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2,R=Math.hypot(b.x1-b.x0,b.y1-b.y0)/2+fs*2.2,ar=(si.rot||0)*Math.PI/180,hx=cx+R*Math.sin(ar),hy=cy-R*Math.cos(ar);
+    // asa de giro: arrastrarla gira el objeto a cualquier ángulo
+    h+=`<g data-rh="${si.id}"><line x1="${cx}" y1="${cy}" x2="${hx}" y2="${hy}" stroke="#1F6F55" stroke-width="${fs*.1}" stroke-dasharray="${fs*.3} ${fs*.25}" pointer-events="none"/><circle cx="${hx}" cy="${hy}" r="${fs*1.5}" fill="transparent"/><circle cx="${hx}" cy="${hy}" r="${fs*.75}" fill="#1F6F55"/><text x="${hx}" y="${hy}" font-size="${fs*1.05}" fill="#fff" text-anchor="middle" dominant-baseline="central" pointer-events="none">↻</text></g>`;
+    h+=`<g data-rs="${si.id}"><circle cx="${rx}" cy="${ry}" r="${fs*1.4}" fill="transparent"/><circle cx="${rx}" cy="${ry}" r="${fs*.55}" fill="#fff" stroke="#1F6F55" stroke-width="${fs*.2}"/></g>`}
   // se reutiliza el mismo <svg> para no perder el dedo a mitad de un arrastre
   let sv=st.querySelector('svg.plan');
   if(!sv){st.innerHTML='<svg class="plan" id="plan" preserveAspectRatio="xMidYMid meet"></svg>';sv=st.firstChild;svgEl=sv;bindPlan()}
@@ -831,12 +838,13 @@ function bindPlan(){
   const P2=S.ptrs=new Map();
   svgEl.onpointerdown=ev=>{const e=E();P2.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
     if(P2.size===2){const [a,b]=[...P2.values()],z=zoomDe(e);S.drag=null;S.pinch={d0:Math.hypot(a.x-b.x,a.y-b.y),m0:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},z0:{...z}};try{svgEl.setPointerCapture(ev.pointerId)}catch(x){}return}
-    const g=ev.target.closest('[data-id],[data-oid],[data-rs]');const p=toCm(ev);
+    const g=ev.target.closest('[data-id],[data-oid],[data-rs],[data-rh]');const p=toCm(ev);
     if(S.orientar){const dw={t:Math.abs(p.y),b:Math.abs(e.W-p.y),l:Math.abs(p.x),r:Math.abs(e.L-p.x)},ld=Object.keys(dw).reduce((m,k)=>dw[k]<dw[m]?k:m,'t');if(dw[ld]<Math.max(60,Math.min(e.L,e.W)*.15)){S.oriLado=ld;render()}else toast('Toca cerca de una pared');return}
     if(!g&&zoomDe(e).k>1.01){try{svgEl.setPointerCapture(ev.pointerId)}catch(x){}S.drag={kind:'pan',c0:{x:ev.clientX,y:ev.clientY},z0:{...zoomDe(e)},moved:false};return}
     if(!g&&S.moveScan&&e.escaneo?.ver){try{svgEl.setPointerCapture(ev.pointerId)}catch(x){}S.drag={kind:'scan',p0:p,o:{x:e.escaneo.dx||0,y:e.escaneo.dy||0},moved:false};return}
     if(!g){if(S.sel){S.sel=null;S.hi=[];render()}return}
     try{svgEl.setPointerCapture(ev.pointerId)}catch(x){}
+    if(g.dataset.rh){const i=e.items.find(q=>q.id===g.dataset.rh);try{svgEl.setPointerCapture(ev.pointerId)}catch(x){}S.drag={kind:'rh',id:i.id,p0:p,c:ctr(i),moved:false};return}
     if(g.dataset.rs){const i=e.items.find(q=>q.id===g.dataset.rs);S.drag={kind:'rs',id:i.id,p0:p,o:{...eff(i)}};return}
     if(g.dataset.oid){const a=e.aberturas.find(q=>q.id===g.dataset.oid);if(S.sel!==a.id){S.sel=a.id;S.hi=[];renderPlanAside(e,rules(e),null);drawPlan(e,rules(e))}const al=(a.lado==='t'||a.lado==='b')?p.x:p.y;S.drag={kind:'o',id:a.id,p0:p,o:a.pos,off:al-a.pos,moved:false};return}
     const i=e.items.find(q=>q.id===g.dataset.id);if(S.sel!==i.id){S.sel=i.id;S.hi=[];const rs=rules(e);renderPlanAside(e,rs,null);drawPlan(e,rs)}
@@ -855,7 +863,8 @@ function bindPlan(){
       // si arrastras hacia otra pared, la puerta o ventana se pasa a esa pared
       const near=Object.keys(dw).reduce((m,k)=>dw[k]<dw[m]?k:m,a.lado);if(near!==a.lado&&dw[a.lado]>40){a.lado=near;a.ancho=Math.min(a.ancho,wallLen(e,near));d.off=a.ancho/2}
       const al=(a.lado==='t'||a.lado==='b')?p.x:p.y;a.pos=clamp(snap(al-d.off),0,wallLen(e,a.lado)-a.ancho)}
-    else if(d.kind==='rs'){const i=e.items.find(q=>q.id===d.id);let w=clamp(snap(d.o.w+dx),10,e.L-i.x),dd=clamp(snap(d.o.d+dy),5,e.W-i.y);if(i.rot%180){i.d=w;i.w=dd}else{i.w=w;i.d=dd}}
+    else if(d.kind==='rh'){const i=e.items.find(q=>q.id===d.id);let a=Math.round(deg(Math.atan2(p.x-d.c.x,-(p.y-d.c.y))));a=(a+360)%360;const q=Math.round(a/90)*90;if(Math.abs(a-q)<=3)a=q%360;i.rot=a;const x=eff(i);i.x=Math.round(clamp(d.c.x-x.w/2,0,Math.max(0,e.L-x.w)));i.y=Math.round(clamp(d.c.y-x.d/2,0,Math.max(0,e.W-x.d)))}
+    else if(d.kind==='rs'){const i=e.items.find(q=>q.id===d.id);let w=clamp(snap(d.o.w+dx),10,e.L-i.x),dd=clamp(snap(d.o.d+dy),5,e.W-i.y);if(rq(i)%180){i.d=w;i.w=dd}else{i.w=w;i.d=dd}}
     liveUpdate()};
   const up=ev=>{P2.delete(ev.pointerId);if(S.pinch){if(P2.size<2)S.pinch=null;return}
     if(S.drag){const d=S.drag,moved=d.moved;S.drag=null;if(d.kind==='pan'){if(!moved&&S.sel){S.sel=null;S.hi=[];render()}return}if(moved){save();render()}}};
@@ -886,7 +895,7 @@ function renderPlanAside(e,rs,sc){
   if(S.orientar&&S.oriLado){a.innerHTML=orientarPanel(e);bindOrientar(e);return}
   if(it){const c=CI(it),x=eff(it);
     h+=`<div style="display:flex;flex-direction:column;gap:4px"><div class="lab">Seleccionado · ${esc(c.g)}</div><input id="iName" value="${esc(nm(it))}" class="big" style="border:0;padding:0;background:transparent;width:100%"><div class="hint">${it.w} × ${it.d} × ${it.h} cm · girado ${it.rot%360}°</div></div>
-      <div class="list">${stepper('w','Ancho',it.w,5,1000)}${stepper('d','Fondo',it.d,5,1000)}${stepper('h','Alto',it.h,1,400)}${c.k==='tv'?stepper('pulgadas','Tele (pulgadas)',it.pulgadas||55,20,120):''}</div>
+      <div class="list">${stepper('w','Ancho',it.w,5,1000)}${stepper('d','Fondo',it.d,5,1000)}${stepper('h','Alto',it.h,1,400)}${stepper('rot','Giro (grados)',Math.round(it.rot||0),0,359)}${c.k==='tv'?stepper('pulgadas','Tele (pulgadas)',it.pulgadas||55,20,120):''}</div>
       ${c.k==='wall'?`<div class="list" style="background:#F1F2F4;border-radius:14px;padding:12px"><b style="font-size:13px">Muro</b><div class="hint" style="font-size:12px">«Alto» es la altura total. La parte maciza va desde el suelo; encima puede ir cristal o varillas.</div>${stepper('mh','Parte maciza',mhDe(it),0,it.h)}
         ${mhDe(it)<it.h?`<div class="seg" style="grid-template-columns:1fr 1fr"><button data-arr="cristal" class="${it.arr!=='varillas'?'on':''}">Cristal arriba</button><button data-arr="varillas" class="${it.arr==='varillas'?'on':''}">Varillas arriba</button></div>${stepper('vsep',it.arr==='varillas'?'Una varilla cada (cm)':'Montantes cada (cm, 0 = sin)',it.vsep||(it.arr==='varillas'?12:0),0,300)}
         <label class="field">Travesaños a estas alturas (cm)<input id="wTrav" value="${esc(it.trav||'')}" placeholder="por ejemplo 110, 200"></label>`:''}</div>`:''}
@@ -903,7 +912,7 @@ function renderPlanAside(e,rs,sc){
         <div class="hint" style="font-size:12px">Aquí: ${(()=>{const L=luzEn(e,ctr(it));return LUZ[L.nivel].toLowerCase()+' ('+L.txt+')'})()}</div>
         ${consejoMaceta(e,it).map(t=>`<div style="font-size:12px;line-height:1.45;color:var(--ink2)">· ${esc(t)}</div>`).join('')}</div>`:''}
       ${c.k==='fixed'||c.k==='wall'?'':`<div class="list"><div style="font-size:13px;font-weight:600;color:var(--ink2)">En la redistribución</div><div class="seg" style="grid-template-columns:repeat(3,1fr)">${[['conservar','Conservar'],['mover','Mover'],['quitar','Quitar']].map(o=>`<button data-st="${o[0]}" class="${it.st===o[0]?'on':''}" style="${it.st===o[0]&&o[0]==='quitar'?'color:#A8431F':''}">${o[1]}</button>`).join('')}</div></div>`}
-      <div class="grid3"><button class="btn" id="iRot">↻ Girar</button><button class="btn" id="iDup">Duplicar</button><button class="btn red" id="iDel">Quitar</button></div>
+      <div class="grid3"><button class="btn" id="iRot">↻ 90°</button><button class="btn" id="iDup">Duplicar</button><button class="btn red" id="iDel">Quitar</button></div>
       ${c.src?`<div class="note" style="background:#FFF6F2">${c.src==='agua'?'Fuente de humedad':c.src==='fuego'?'Fuego de cocina':c.src==='aire'?'Salida de aire':'Fuente de calor'}: la zona sombreada (${c.r||0} cm) es la que las reglas vigilan.</div>`:''}
       <div class="sep"></div>`}
   else if(op){const horiz=op.lado==='t'||op.lado==='b';
@@ -964,7 +973,7 @@ function bindAside(e){
   a.querySelector('#goRules')&&(a.querySelector('#goRules').onclick=()=>setTab('rules'));
   a.querySelectorAll('[data-show]').forEach(c=>c.onclick=()=>{const r=rules(e).find(x=>x.id===c.dataset.show);S.hi=r?r.ids:[];S.sel=null;render()});
   const setNum=(key,v)=>{v=Math.round(+v);if(!isFinite(v))return;
-    if(it){if(key==='pulgadas'){it.pulgadas=clamp(v,20,120)}else if(key==='mh'){it.mh=clamp(v,0,it.h)}else if(key==='vsep'){it.vsep=clamp(v,0,300)}else{const oh=it.h;it[key]=clamp(v,key==='h'?1:5,1000);if(key==='h'&&CI(it).k==='wall'&&(it.mh??oh)>=oh)it.mh=it.h;const x=eff(it);it.x=clamp(it.x,0,Math.max(0,e.L-x.w));it.y=clamp(it.y,0,Math.max(0,e.W-x.d))}}
+    if(it){if(key==='pulgadas'){it.pulgadas=clamp(v,20,120)}else if(key==='rot'){const c=ctr(it);it.rot=((v%360)+360)%360;const x=eff(it);it.x=Math.round(clamp(c.x-x.w/2,0,Math.max(0,e.L-x.w)));it.y=Math.round(clamp(c.y-x.d/2,0,Math.max(0,e.W-x.d)))}else if(key==='mh'){it.mh=clamp(v,0,it.h)}else if(key==='vsep'){it.vsep=clamp(v,0,300)}else{const oh=it.h;it[key]=clamp(v,key==='h'?1:5,1000);if(key==='h'&&CI(it).k==='wall'&&(it.mh??oh)>=oh)it.mh=it.h;const x=eff(it);it.x=clamp(it.x,0,Math.max(0,e.L-x.w));it.y=clamp(it.y,0,Math.max(0,e.W-x.d))}}
     else if(op){if(key==='pos')op.pos=clamp(v,0,wallLen(e,op.lado)-op.ancho);else if(key==='ancho'){op.ancho=clamp(v,30,wallLen(e,op.lado));op.pos=clamp(op.pos,0,wallLen(e,op.lado)-op.ancho)}else op[key]=clamp(v,0,600)}
     else if(key==='rcw'||key==='rch'){e.recorte[key==='rcw'?'w':'h']=clamp(v,20,(key==='rcw'?e.L:e.W)-50);e.contorno=contornoL(e)}
     else if(key==='srot'){e.escaneo.rot=((v+540)%360)-180}
@@ -982,7 +991,7 @@ function bindAside(e){
     $('iNoTex')&&($('iNoTex').onclick=()=>{it.tex='';commit()});$('iColor').onchange=ev=>{it.color=ev.target.value;commit()};$('iDib').onchange=ev=>{it.dibujo=ev.target.value==='liso'?'':ev.target.value;if(it.dibujo&&!it.color)it.color=rgbHex(KC[CI(it).k].bg);commit()};
     $('iColor2')&&($('iColor2').onchange=ev=>{it.color2=ev.target.value;commit()});$('iColor3')&&($('iColor3').onchange=ev=>{it.color3=ev.target.value;commit()});$('iMat').onchange=ev=>{it.material=ev.target.value;commit()};
     a.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{it.st=b.dataset.st;commit()});
-    $('iRot').onclick=()=>{const c=ctr(it);it.rot=(it.rot+90)%360;const x=eff(it);it.x=clamp(snap(c.x-x.w/2),0,Math.max(0,e.L-x.w));it.y=clamp(snap(c.y-x.d/2),0,Math.max(0,e.W-x.d));commit()};
+    $('iRot').onclick=()=>{const c=ctr(it);it.rot=((it.rot||0)+90)%360;const x=eff(it);it.x=clamp(snap(c.x-x.w/2),0,Math.max(0,e.L-x.w));it.y=clamp(snap(c.y-x.d/2),0,Math.max(0,e.W-x.d));commit()};
     $('iDup').onclick=()=>{const n={...it,id:uid()};const x=eff(n);n.x=clamp(it.x+20,0,Math.max(0,e.L-x.w));n.y=clamp(it.y+20,0,Math.max(0,e.W-x.d));e.items.push(n);S.sel=n.id;commit()};
     $('iDel').onclick=()=>{e.items=e.items.filter(q=>q!==it);S.sel=null;commit();toast(nm(it)+' quitado')}}
   else if(op){a.querySelectorAll('[data-otipo]').forEach(b=>b.onclick=()=>{op.tipo=b.dataset.otipo;if(op.tipo==='ventana'){op.antepecho=op.antepecho??90;op.alto=op.alto&&op.alto<200?op.alto:120}else op.alto=op.tipo==='hueco'?220:203;commit()});
@@ -1323,7 +1332,7 @@ function renderCasa(){
   $('cDel')&&($('cDel').onclick=()=>{if(!confirm('¿Borrar la casa «'+c.nombre+'»? No se puede deshacer.'))return;try{localStorage.removeItem(K.casa(c.id))}catch(x){}S.casas=S.casas.filter(x=>x.id!==c.id);S.casa=loadCasa(S.casas[0].id)||casaEjemplo();S.ei=0;save();render()});
   $('aside').innerHTML=`<div class="lab">Resumen</div><div class="big">${esc(c.nombre)}</div><div class="hint">${c.espacios.length} espacios · ${c.conexiones.filter(k=>k.seVen).length} conexiones que se ven</div>
     <div class="list">${c.espacios.map(e=>{const a=ambiente(e);return `<div class="card"><b style="font-size:13px">${esc(e.nombre)}</b><div style="font-size:12px;color:var(--mut);line-height:1.45">${TIPOS[e.tipo]} · humedad ${a.humedad}${a.calor.length?' · calefacción':''}${a.fuego.length?' · fuego':''}${a.ventanas.length?' · luz del '+[...new Set(a.ventanas.map(v=>CNAME[v.orient]))].join(' y '):''}</div></div>`}).join('')}</div>
-    <div class="hint" style="font-size:11px;margin-bottom:8px">Versión 18 · 20 dic</div><div class="note">${c.perfil.coords?(c.perfil.horizonte?'Las horas de sol de cada ventana usan la trayectoria real del sol y los edificios del Catastro de alrededor.':'Con la ubicación, las horas de sol de cada ventana se calculan con la trayectoria real del sol. Trae los edificios del entorno para que cuenten lo que tapan.'):'Sin ubicación, la luz se estima por la orientación de las ventanas. Ponla en «Perfil de la casa».'}</div>`;
+    <div class="hint" style="font-size:11px;margin-bottom:8px">Versión 19 · 20 dic</div><div class="note">${c.perfil.coords?(c.perfil.horizonte?'Las horas de sol de cada ventana usan la trayectoria real del sol y los edificios del Catastro de alrededor.':'Con la ubicación, las horas de sol de cada ventana se calculan con la trayectoria real del sol. Trae los edificios del entorno para que cuenten lo que tapan.'):'Sin ubicación, la luz se estima por la orientación de las ventanas. Ponla en «Perfil de la casa».'}</div>`;
 }
 async function exportCasa(){save();const c=S.casa,tex={};for(const e of c.espacios)for(const i of e.items)if(i.tex&&!tex[i.tex]){try{const b=await texGet(i.tex);if(b)tex[i.tex]=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)})}catch(x){}}
   const blob=new Blob([JSON.stringify({app:'espacio',v:1,casa:c,texturas:tex},null,1)],{type:'application/json'}),fn=(c.nombre.replace(/[\\/:*?"<>|]/g,'').trim()||'casa')+'.espacio.json';

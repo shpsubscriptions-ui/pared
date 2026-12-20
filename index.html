@@ -192,7 +192,7 @@ body.hasbar #stats{display:none}
   <button id="bGen">Propuestas</button>
   <button id="bRand">Aleatorio</button>
   <button id="bMix">Combinar</button>
-  <button id="bCmp">Comparar</button><button id="bPlan">Plano</button>
+  <button id="bCmp">Comparar</button><button id="bPlan">Plano</button><button id="bEsp" title="Ir a Espacio (distribución de la habitación)">Espacio</button>
   <button id="bExp" class="pri">Exportar</button>
 </header>
 <main>
@@ -1515,7 +1515,7 @@ $('cmpList').addEventListener('click',e=>{const b=e.target.closest('button');if(
   if(b.dataset.use!==undefined){const i=+b.dataset.use;$('cmp').classList.remove('on');if(i!==S.ci){S.ci=i;resetComp();after()}}});
 $('cmpFav').onchange=()=>renderCmp();$('cmpClose').onclick=()=>$('cmp').classList.remove('on');
 $('cmp').addEventListener('click',e=>{if(e.target.id==='cmp')$('cmp').classList.remove('on')});
-$('bCmp').onclick=openCmp;$('bCmp2').onclick=openCmp;$('bPlan').onclick=openPlan;$('bPlan2').onclick=openPlan;
+$('bEsp').onclick=()=>{location.href='espacio/'};$('bCmp').onclick=openCmp;$('bCmp2').onclick=openCmp;$('bPlan').onclick=openPlan;$('bPlan2').onclick=openPlan;
 
 /* ---------- beta: datos separados de la app normal ---------- */
 
