@@ -130,6 +130,7 @@ h2{margin:0;font-size:15px;font-weight:800}
 <div id="toast"></div>
 <input type="file" id="scanIn" class="hide">
 <input type="file" id="dxfIn" class="hide">
+<input type="file" id="fotoIn" accept="image/*" multiple class="hide">
 <input type="file" id="fileIn" accept=".json,application/json" class="hide">
 <script>
 'use strict';
@@ -431,10 +432,10 @@ function renderPlan(e,rs,sc){
   m.innerHTML=`<div class="between" style="min-height:36px"><div class="hint">Arrastra para mover · toca para seleccionar · el círculo de la esquina cambia el tamaño</div>
     <div class="row hint"><span class="sw" style="background:#C2542C;border-color:#C2542C;border-radius:50%"></span>con aviso</div></div>
     <div class="stage" id="stage"></div>
-    <div class="bar"><button class="chipbtn" id="addBtn" style="background:var(--acc);color:#fff;border:0">＋ Añadir</button>
+    <div class="bar"><button class="chipbtn" id="addBtn" style="background:var(--acc);color:#fff;border:0">＋ Añadir</button><button class="chipbtn" id="photoBtn" style="border-color:var(--acc);color:var(--acc)">📷 Desde fotos</button>
       ${['sofa','sillon','mesa','lampara','alfombra','planta','radiador'].map(t=>{const c=KC[CAT[t].k];return `<button class="chipbtn" data-add="${t}"><span class="sw" style="background:${c.bg};border-color:${c.bd}"></span>${CAT[t].n}</button>`}).join('')}
       <button class="chipbtn" data-addo="puerta">Puerta</button><button class="chipbtn" data-addo="ventana">Ventana</button></div>`;
-  $('addBtn').onclick=openCatalog;
+  $('addBtn').onclick=openCatalog;$('photoBtn').onclick=openFotos;
   m.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>addItem(b.dataset.add));
   m.querySelectorAll('[data-addo]').forEach(b=>b.onclick=()=>addOpening(b.dataset.addo));
   drawPlan(e,rs);
@@ -497,9 +498,17 @@ function drawPlan(e,rs){
   if(!sv){st.innerHTML='<svg class="plan" id="plan" preserveAspectRatio="xMidYMid meet"></svg>';sv=st.firstChild;svgEl=sv;bindPlan()}
   svgEl=sv;sv.setAttribute('viewBox',vb);sv.innerHTML=h;
 }
+/* texturas recortadas de fotos (IndexedDB, misma base que los escaneos) */
+const TX={url:new Map(),pend:new Set()};
+function idbT(mode,fn){return new Promise((res,rej)=>{const r=indexedDB.open('espacio',1);r.onupgradeneeded=()=>r.result.createObjectStore('escaneos');r.onerror=()=>rej(r.error);
+  r.onsuccess=()=>{const t=r.result.transaction('escaneos',mode),q=fn(t.objectStore('escaneos'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}})}
+const texPut=(id,blob)=>idbT('readwrite',s=>s.put(blob,'tex:'+id));
+const texGet=id=>idbT('readonly',s=>s.get('tex:'+id));
+function texUrl(id){if(!id)return null;if(TX.url.has(id))return TX.url.get(id);if(!TX.pend.has(id)){TX.pend.add(id);texGet(id).then(b=>{if(b){TX.url.set(id,URL.createObjectURL(b));if(S.tab!=='tres')render()}}).catch(()=>{})}return null}
+
 /* aspecto: varios colores y dibujo por objeto (se usa en planta y alzado) */
 const DIBUJOS={liso:'Liso',dostonos:'Dos tonos',rayas:'Rayas',cuadros:'Cuadros',geometrico:'Geométrico',floral:'Floral',veteado:'Veteado (madera)',trenzado:'Trenzado / fibra',jaspeado:'Jaspeado (piedra)'};
-function patDef(i,base,vertical){const d=i.dibujo;if(!d||d==='liso')return '';const c1=i.color||base,c2=i.color2||'#8A7A68',c3=i.color3||c2,id='p'+i.id+(vertical?'v':'');
+function patDef(i,base,vertical){const tu=texUrl(i.tex);if(tu)return `<pattern id="p${i.id}${vertical?'v':''}" patternContentUnits="objectBoundingBox" width="1" height="1"><image href="${tu}" width="1" height="1" preserveAspectRatio="xMidYMid slice"/></pattern>`;const d=i.dibujo;if(!d||d==='liso')return '';const c1=i.color||base,c2=i.color2||'#8A7A68',c3=i.color3||c2,id='p'+i.id+(vertical?'v':'');
   if(d==='dostonos')return `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset=".5" stop-color="${c2}"/><stop offset=".5" stop-color="${c1}"/></linearGradient>`;
   const P=(sz,body,rot)=>`<pattern id="${id}" width="${sz}" height="${sz}" patternUnits="userSpaceOnUse"${rot?` patternTransform="rotate(${rot})"`:''}><rect width="${sz}" height="${sz}" fill="${c1}"/>${body}</pattern>`;
   if(d==='rayas')return P(24,`<rect width="9" height="24" fill="${c2}"/><rect x="15" width="3" height="24" fill="${c3}"/>`);
@@ -510,7 +519,7 @@ function patDef(i,base,vertical){const d=i.dibujo;if(!d||d==='liso')return '';co
   if(d==='trenzado')return P(12,`<path d="M0 0L12 12M12 0L0 12" stroke="${c2}" stroke-width="2.2"/>`);
   if(d==='jaspeado')return P(60,`<path d="M0 15Q20 5 35 22T60 30M5 50Q25 38 40 48T60 44" fill="none" stroke="${c2}" stroke-width="1.2" opacity=".8"/><circle cx="45" cy="10" r="2" fill="${c3}"/>`,25);
   return ''}
-const patFill=(i,base,vertical)=>i.dibujo&&i.dibujo!=='liso'?`url(#p${i.id}${vertical?'v':''})`:(i.color||base);
+const patFill=(i,base,vertical)=>(i.tex&&TX.url.has(i.tex))||(i.dibujo&&i.dibujo!=='liso')?`url(#p${i.id}${vertical?'v':''})`:(i.color||base);
 function toCm(ev){const p=svgEl.createSVGPoint();p.x=ev.clientX;p.y=ev.clientY;const m=svgEl.getScreenCTM();return m?p.matrixTransform(m.inverse()):{x:0,y:0}}
 function bindPlan(){
   svgEl.onpointerdown=ev=>{const e=E(),g=ev.target.closest('[data-id],[data-oid],[data-rs]');const p=toCm(ev);
@@ -542,6 +551,7 @@ function renderPlanAside(e,rs,sc){
   if(it){const c=CI(it),x=eff(it);
     h+=`<div style="display:flex;flex-direction:column;gap:4px"><div class="lab">Seleccionado · ${esc(c.g)}</div><input id="iName" value="${esc(nm(it))}" class="big" style="border:0;padding:0;background:transparent;width:100%"><div class="hint">${it.w} × ${it.d} × ${it.h} cm · girado ${it.rot%360}°</div></div>
       <div class="list">${stepper('w','Ancho',it.w,5,1000)}${stepper('d','Fondo',it.d,5,1000)}${stepper('h','Alto',it.h,1,400)}${c.k==='tv'?stepper('pulgadas','Tele (pulgadas)',it.pulgadas||55,20,120):''}</div>
+      ${it.tex&&TX.url.has(it.tex)?`<div class="row"><img src="${TX.url.get(it.tex)}" style="height:56px;border-radius:8px"><span class="hint" style="font-size:12px;flex:1">Aspecto real recortado de tu foto</span><button class="btn" id="iNoTex" style="height:36px">Quitar</button></div>`:''}
       <div class="grid2"><label class="field">Dibujo<select id="iDib">${Object.entries(DIBUJOS).map(([k,v])=>`<option value="${k}"${k===(it.dibujo||'liso')?' selected':''}>${v}</option>`).join('')}</select></label><label class="field">Color principal<input type="color" id="iColor" value="${it.color||rgbHex(KC[c.k].bg)}"></label></div>
       ${it.dibujo&&it.dibujo!=='liso'?`<div class="grid2"><label class="field">${it.dibujo==='dostonos'?'Color de arriba':'Segundo color'}<input type="color" id="iColor2" value="${it.color2||'#8A7A68'}"></label>${it.dibujo==='dostonos'?'':`<label class="field">Tercer color<input type="color" id="iColor3" value="${it.color3||it.color2||'#8A7A68'}"></label>`}</div>`:''}
       <div class="grid2"><label class="field">Material<select id="iMat">${MATS.map(m=>`<option value="${m}"${m===(it.material||'')?' selected':''}>${m||'—'}</option>`).join('')}</select></label></div>
@@ -599,7 +609,7 @@ function bindAside(e){
   a.querySelectorAll('[data-dec]').forEach(b=>b.onclick=()=>{const k=b.dataset.dec,cur=+(a.querySelector(`[data-num="${k}"]`).value);setNum(k,cur-(k==='pulgadas'||k==='srot'?1:5))});
   a.querySelectorAll('[data-num]').forEach(n=>{n.onchange=()=>setNum(n.dataset.num,n.value);n.onkeydown=ev=>{if(ev.key==='Enter')n.blur()}});
   if(it){$('iName').onchange=ev=>{const v=ev.target.value.trim();it.nombre=v&&v!==CI(it).n?v:'';commit()};
-    $('iColor').onchange=ev=>{it.color=ev.target.value;commit()};$('iDib').onchange=ev=>{it.dibujo=ev.target.value==='liso'?'':ev.target.value;if(it.dibujo&&!it.color)it.color=rgbHex(KC[CI(it).k].bg);commit()};
+    $('iNoTex')&&($('iNoTex').onclick=()=>{it.tex='';commit()});$('iColor').onchange=ev=>{it.color=ev.target.value;commit()};$('iDib').onchange=ev=>{it.dibujo=ev.target.value==='liso'?'':ev.target.value;if(it.dibujo&&!it.color)it.color=rgbHex(KC[CI(it).k].bg);commit()};
     $('iColor2')&&($('iColor2').onchange=ev=>{it.color2=ev.target.value;commit()});$('iColor3')&&($('iColor3').onchange=ev=>{it.color3=ev.target.value;commit()});$('iMat').onchange=ev=>{it.material=ev.target.value;commit()};
     a.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{it.st=b.dataset.st;commit()});
     $('iRot').onclick=()=>{const c=ctr(it);it.rot=(it.rot+90)%360;const x=eff(it);it.x=clamp(snap(c.x-x.w/2),0,Math.max(0,e.L-x.w));it.y=clamp(snap(c.y-x.d/2),0,Math.max(0,e.W-x.d));commit()};
@@ -637,6 +647,73 @@ function openCatalog(){const groups={};Object.entries(CAT).forEach(([k,c])=>{(gr
     <div class="hint">Las medidas son típicas: cámbialas después con las de tu mueble.</div></div>`;
   sh.classList.remove('hide');$('shX').onclick=closeSheet;sh.onclick=ev=>{if(ev.target===sh)closeSheet()};
   sh.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>addItem(b.dataset.t));sh.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>addOpening(b.dataset.o))}
+/* ---------- muebles desde fotos: instrucción para Claude, leer respuesta, recortar aspecto ---------- */
+const TIPOS_IA=Object.keys(CAT).filter(k=>CAT[k].k!=='fixed'||['radiador','estufa','chimenea','aire','fuego','horno','nevera','fregadero','ducha','banera','lavabo'].includes(k));
+function instruccion(e){const side=s=>CNAME[compassOf(e,s)];
+  return `Eres un asistente de interiorismo. Te paso fotos de una habitación. Identifica los muebles y objetos visibles (también alfombras, lámparas, plantas, cortinas, radiadores y electrodomésticos) y devuélvelos en JSON para la app Espacio.
+
+Habitación: «${e.nombre}» (${TIPOS[e.tipo]}), ${e.L} × ${e.W} cm, ${e.H} cm de alto.
+Planta vista desde arriba: x va de 0 (pared ${side('l')}) a ${e.L} (pared ${side('r')}); y va de 0 (pared ${side('t')}) a ${e.W} (pared ${side('b')}).
+${e.aberturas.length?'Puertas y ventanas: '+e.aberturas.map(a=>`${a.tipo} en la pared ${side(a.lado)} (${a.ancho} cm)`).join('; ')+'.':''}
+${e.items.length?'Ya están en el plano (no los repitas salvo que veas que la medida o el aspecto es distinto): '+e.items.map(i=>`${nm(i)} ${i.w}×${i.d} cm`).join(', ')+'.':''}
+
+Responde SOLO con un bloque JSON con esta forma:
+{"objetos":[{"tipo":"sofa","nombre":"Sofá gris tres plazas","x":150,"y":300,"giro":0,"ancho":220,"fondo":95,"alto":85,"colores":["#7d7f80","#c9c2b6"],"dibujo":"liso","material":"tela","foto":1,"recorte":[12,40,55,35],"confianza":"media"}]}
+
+Reglas:
+- "tipo": uno de ${TIPOS_IA.join(', ')}. Si no encaja ninguno, usa el más parecido y describe el objeto en "nombre".
+- "x","y": esquina superior izquierda del objeto en la planta, en cm. "giro": 0, 90, 180 o 270 (0 = su frente mira a la pared ${side('t')}; 90 = a la ${side('r')}; 180 = a la ${side('b')}; 270 = a la ${side('l')}).
+- "ancho" (de lado a lado visto de frente), "fondo" y "alto" en cm reales. Usa como escala las medidas de la habitación, las puertas (unos 203 cm de alto) y los muebles de medida estándar.
+- "colores": de 1 a 3 colores en hexadecimal, del principal al de detalle. "dibujo": liso, dostonos, rayas, cuadros, geometrico, floral, veteado, trenzado o jaspeado. "material": madera, tela, piel, metal, cristal, piedra, cerámica, plástico, fibra natural o papel.
+- "foto": número de la foto (1, 2, 3… en el orden en que te las mando) donde mejor se ve el objeto de frente. "recorte": [x, y, ancho, alto] en % de esa foto, ajustado al objeto.
+- "confianza": alta, media o baja, según lo seguro que estés de la medida y la posición.`}
+function openFotos(){const e=E(),sh=$('sheet');S.fotos=S.fotos||[];
+  sh.innerHTML=`<div><div class="between"><h1>Muebles desde fotos</h1><button class="btn" id="shX">Cerrar</button></div>
+    <div class="list"><div class="row"><span class="ring" style="width:26px;height:26px;background:var(--ink);color:#fff;font-weight:800;font-size:12px">1</span><b>Pide el análisis a Claude</b></div>
+      <div class="hint" style="line-height:1.5">Copia la instrucción, abre Claude, adjunta 2 a 6 fotos de «${esc(e.nombre)}» desde varios ángulos y pega la instrucción.</div>
+      <button class="btn acc" id="fCopy">Copiar instrucción</button></div>
+    <div class="list"><div class="row"><span class="ring" style="width:26px;height:26px;background:var(--ink);color:#fff;font-weight:800;font-size:12px">2</span><b>Añade las mismas fotos aquí, en el mismo orden</b></div>
+      <div class="hint" style="line-height:1.5">Opcional, pero así cada mueble se ve con su aspecto real (recortado de la foto).</div>
+      <div class="row" style="flex-wrap:wrap;gap:6px" id="fThumbs">${S.fotos.map((f,n)=>`<div style="position:relative"><img src="${f.url}" style="height:64px;border-radius:8px;display:block"><span class="tag" style="position:absolute;left:4px;top:4px;background:#fff">${n+1}</span></div>`).join('')}</div>
+      <div class="grid2"><button class="btn" id="fAdd">Añadir fotos…</button>${S.fotos.length?'<button class="btn red" id="fClr">Quitar fotos</button>':''}</div></div>
+    <div class="list"><div class="row"><span class="ring" style="width:26px;height:26px;background:var(--ink);color:#fff;font-weight:800;font-size:12px">3</span><b>Pega la respuesta de Claude</b></div>
+      <textarea id="fJson" placeholder='{"objetos":[…]}' style="min-height:110px;border:1px solid var(--line2);border-radius:12px;padding:10px;font:13px ui-monospace,Menlo,monospace;user-select:text;-webkit-user-select:text">${esc(S.fotosJson||'')}</textarea>
+      <button class="btn ink" id="fRead">Leer respuesta</button></div>
+    <div id="fPrev"></div></div>`;
+  sh.classList.remove('hide');$('shX').onclick=closeSheet;
+  $('fCopy').onclick=async()=>{try{await navigator.clipboard.writeText(instruccion(e));toast('Instrucción copiada: pégala en Claude con las fotos')}catch(x){$('fJson').value=instruccion(e);toast('No se pudo copiar: está en el cuadro de abajo, cópiala a mano')}};
+  $('fAdd').onclick=()=>$('fotoIn').click();$('fClr')&&($('fClr').onclick=()=>{S.fotos.forEach(f=>URL.revokeObjectURL(f.url));S.fotos=[];openFotos()});
+  $('fJson').oninput=ev=>S.fotosJson=ev.target.value;
+  $('fRead').onclick=()=>leerRespuesta(e)}
+$('fotoIn').onchange=ev=>{const fs=[...ev.target.files];ev.target.value='';S.fotos=S.fotos||[];fs.forEach(f=>S.fotos.push({file:f,url:URL.createObjectURL(f)}));openFotos()};
+function parseIA(txt){const m=txt.match(/\{[\s\S]*\}/);if(!m)throw 0;const d=JSON.parse(m[0]);const arr=Array.isArray(d)?d:d.objetos||d.objects||[];if(!Array.isArray(arr)||!arr.length)throw 0;return arr}
+const hexOk=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'';
+function leerRespuesta(e){let arr;try{arr=parseIA($('fJson').value)}catch(x){toast('No encuentro el bloque JSON en la respuesta. Copia la respuesta entera de Claude');return}
+  const items=arr.map(o=>{const t=CAT[o.tipo]?o.tipo:(Object.keys(CAT).find(k=>CAT[k].n.toLowerCase()===String(o.tipo||'').toLowerCase())||'aux');const n=mueble(t,0,0);
+    n.w=clamp(Math.round(+o.ancho||n.w),5,1000);n.d=clamp(Math.round(+o.fondo||n.d),5,1000);n.h=clamp(Math.round(+o.alto||n.h),1,400);n.rot=[0,90,180,270].includes(+o.giro)?+o.giro:0;
+    const x=eff(n);n.x=clamp(Math.round(+o.x||0),0,Math.max(0,e.L-x.w));n.y=clamp(Math.round(+o.y||0),0,Math.max(0,e.W-x.d));
+    const cs=(o.colores||[]).map(hexOk).filter(Boolean);n.color=cs[0]||'';n.color2=cs[1]||'';n.color3=cs[2]||'';n.dibujo=DIBUJOS[o.dibujo]&&o.dibujo!=='liso'?o.dibujo:'';if(n.dibujo&&!n.color2)n.dibujo='';
+    n.material=MATS.includes(o.material)?o.material:'';n.nombre=String(o.nombre||'').slice(0,60);if(n.nombre===CAT[t].n)n.nombre='';n.conf=['alta','media','baja'].includes(o.confianza)?o.confianza:'';
+    n._foto=+o.foto||0;n._rec=Array.isArray(o.recorte)&&o.recorte.length===4?o.recorte.map(Number):null;n._ok=true;return n});
+  S.fotosItems=items;
+  $('fPrev').innerHTML=`<div class="sep"></div><div class="between" style="margin-top:12px"><h2>${items.length} objetos encontrados</h2><button class="btn acc" id="fGo">Añadir los marcados</button></div>
+    <div class="list" style="margin-top:8px">${items.map((n,k)=>{const f=S.fotos[n._foto-1];return `<label class="card" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" data-k="${k}" checked style="width:22px;height:22px">
+      ${f&&n._rec?`<canvas data-th="${k}" width="56" height="56" style="border-radius:8px;flex:none"></canvas>`:`<span style="width:56px;height:56px;border-radius:8px;flex:none;background:${n.color||KC[CI(n).k].bg}"></span>`}
+      <span style="flex:1;min-width:0"><b style="font-size:14px">${esc(nm(n))}</b><span class="hint" style="display:block;font-size:12px">${n.w} × ${n.d} × ${n.h} cm${n.material?' · '+n.material:''}${n.conf?' · confianza '+n.conf:''}</span></span>
+      <span class="row" style="gap:3px">${[n.color,n.color2,n.color3].filter(Boolean).map(c=>`<span style="width:14px;height:14px;border-radius:4px;background:${c};border:1px solid #0002"></span>`).join('')}</span></label>`}).join('')}</div>
+    <div class="hint" style="font-size:12px;margin-top:8px">Las posiciones son aproximadas: después arrástralos a su sitio exacto (con el plano o el escaneo debajo es fácil).</div>`;
+  items.forEach((n,k)=>{const cv=document.querySelector(`[data-th="${k}"]`);if(cv)recortar(n,56).then(b=>{if(!b)return;const im=new Image();im.onload=()=>{const x=cv.getContext('2d'),s=Math.min(im.width,im.height);x.drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,56,56)};im.src=URL.createObjectURL(b)})});
+  document.querySelectorAll('[data-k]').forEach(c=>c.onchange=()=>items[+c.dataset.k]._ok=c.checked);
+  $('fGo').onclick=async()=>{const sel=items.filter(n=>n._ok);if(!sel.length)return;toast('Añadiendo…');let nt=0;
+    for(const n of sel){const b=await recortar(n,512);if(b){n.tex=n.id;await texPut(n.id,b).catch(()=>{n.tex=''});if(n.tex){TX.url.set(n.id,URL.createObjectURL(b));nt++}}delete n._foto;delete n._rec;delete n._ok;e.items.push(n)}
+    S.fotosJson='';closeSheet();S.sel=null;save();render();toast(`${sel.length} muebles añadidos${nt?`, ${nt} con su aspecto real`:''}. Revisa su sitio en la planta`)}}
+// recorta de la foto el rectángulo que dio Claude (en %), como JPEG de hasta «max» px
+async function recortar(n,max){const f=S.fotos&&S.fotos[n._foto-1];if(!f||!n._rec)return null;
+  const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=f.url}).catch(()=>null);if(!im)return null;
+  let [x,y,w,h]=n._rec;x=clamp(x,0,100);y=clamp(y,0,100);w=clamp(w,1,100-x);h=clamp(h,1,100-y);
+  const sx=im.naturalWidth*x/100,sy=im.naturalHeight*y/100,sw=im.naturalWidth*w/100,sh=im.naturalHeight*h/100,k=Math.min(1,max/Math.max(sw,sh)),cv=document.createElement('canvas');
+  cv.width=Math.max(1,Math.round(sw*k));cv.height=Math.max(1,Math.round(sh*k));cv.getContext('2d').drawImage(im,sx,sy,sw,sh,0,0,cv.width,cv.height);
+  return new Promise(res=>cv.toBlob(res,'image/jpeg',.85))}
 function closeSheet(){$('sheet').classList.add('hide');$('sheet').innerHTML=''}
 
 /* ---------- alzado ---------- */
@@ -656,7 +733,7 @@ function renderElev(e){
   for(let v=0;v<=H;v+=50)s+=`<text x="${-fs*.6}" y="${H-v}" font-size="${fs*.65}" fill="#6A746E" text-anchor="end" dominant-baseline="central">${v}</text>`;
   ws.sort((a,b)=>(a.o?0:1)-(b.o?0:1)).forEach(w=>{const x=w.a0,wd=w.a1-w.a0;
     if(w.o){const o=w.o;s+=`<rect x="${x}" y="${H-w.z-w.h}" width="${wd}" height="${w.h}" fill="${o.tipo==='ventana'?'#DCEBF3':'#fff'}" stroke="${o.tipo==='ventana'?'#9DB9C9':'#9AA59F'}" stroke-width="${fs*.12}"/><text x="${x+wd/2}" y="${H-w.z-w.h/2}" font-size="${fs*.7}" font-weight="600" fill="#56615B" text-anchor="middle">${{puerta:'Puerta',ventana:'Ventana',hueco:'Hueco'}[o.tipo]}</text>`}
-    else{const c=KC[CI(w.i).k];s+=`<defs>${patDef(w.i,c.bg,true)}</defs>`;s+=`<rect x="${x}" y="${H-w.h}" width="${wd}" height="${w.h}" rx="${fs*.25}" fill="${patFill(w.i,c.bg,true)}" stroke="${c.bd}" stroke-width="${fs*.1}"/>${wd>=fs*3.2?`<text x="${x+wd/2}" y="${H-fs*.6}" font-size="${fs*.7}" font-weight="600" fill="#26302B" text-anchor="middle">${esc(nm(w.i).split(' ')[0])}</text>`:''}`;
+    else{const c=KC[CI(w.i).k],tu=texUrl(w.i.tex);if(tu){s+=`<image href="${tu}" x="${x}" y="${H-w.h}" width="${wd}" height="${w.h}" preserveAspectRatio="xMidYMax meet"/>`;return}s+=`<defs>${patDef(w.i,c.bg,true)}</defs>`;s+=`<rect x="${x}" y="${H-w.h}" width="${wd}" height="${w.h}" rx="${fs*.25}" fill="${patFill(w.i,c.bg,true)}" stroke="${c.bd}" stroke-width="${fs*.1}"/>${wd>=fs*3.2?`<text x="${x+wd/2}" y="${H-fs*.6}" font-size="${fs*.7}" font-weight="600" fill="#26302B" text-anchor="middle">${esc(nm(w.i).split(' ')[0])}</text>`:''}`;
       if(CI(w.i).k==='tv'){const tw=(+w.i.pulgadas||55)*2.54*.87,th=tw*.5625;s+=`<rect x="${x+wd/2-tw/2}" y="${H-w.h-th-10}" width="${tw}" height="${th}" fill="#2A302D" rx="2"/>`}}});
   s+=`<line x1="0" y1="${H-147.5}" x2="${L}" y2="${H-147.5}" stroke="#1F6F55" stroke-dasharray="${fs*.4} ${fs*.3}" stroke-width="${fs*.08}"/>
     <text x="${fs*.4}" y="${H-150-fs*.5}" font-size="${fs*.75}" font-weight="700" fill="#1F6F55" stroke="${e.color||'#FBFAF7'}" stroke-width="${fs*.25}" paint-order="stroke">Centro de cuadros 145–150 cm</text></svg>`;
@@ -739,9 +816,11 @@ function renderCasa(){
     <div class="list">${c.espacios.map(e=>{const a=ambiente(e);return `<div class="card"><b style="font-size:13px">${esc(e.nombre)}</b><div style="font-size:12px;color:var(--mut);line-height:1.45">${TIPOS[e.tipo]} · humedad ${a.humedad}${a.calor.length?' · calefacción':''}${a.fuego.length?' · fuego':''}${a.ventanas.length?' · luz del '+[...new Set(a.ventanas.map(v=>CNAME[v.orient]))].join(' y '):''}</div></div>`}).join('')}</div>
     <div class="note">Fase 1: planta manual y reglas. Las fotos con IA, el estilo entre espacios, las plantas y los datos de sol llegan en las siguientes fases.</div>`;
 }
-async function exportCasa(){save();const c=S.casa,blob=new Blob([JSON.stringify({app:'espacio',v:1,casa:c},null,1)],{type:'application/json'}),fn=(c.nombre.replace(/[\\/:*?"<>|]/g,'').trim()||'casa')+'.espacio.json';
+async function exportCasa(){save();const c=S.casa,tex={};for(const e of c.espacios)for(const i of e.items)if(i.tex&&!tex[i.tex]){try{const b=await texGet(i.tex);if(b)tex[i.tex]=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)})}catch(x){}}
+  const blob=new Blob([JSON.stringify({app:'espacio',v:1,casa:c,texturas:tex},null,1)],{type:'application/json'}),fn=(c.nombre.replace(/[\\/:*?"<>|]/g,'').trim()||'casa')+'.espacio.json';
   try{const f=new File([blob],fn,{type:blob.type});if(navigator.canShare?.({files:[f]})&&/iPad|iPhone|Macintosh/.test(navigator.userAgent)&&'ontouchend' in document){await navigator.share({files:[f]})}else{const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}toast('Guardado «'+fn+'»')}catch(x){if(x?.name!=='AbortError')toast('No se pudo guardar el archivo')}}
 $('fileIn').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;let d;try{d=JSON.parse(await f.text());if(d.app!=='espacio'||!d.casa?.espacios)throw 0}catch(x){toast('Ese archivo no es una casa de Espacio');return}
+  for(const[k,u]of Object.entries(d.texturas||{})){try{const b=await (await fetch(u)).blob();await texPut(k,b)}catch(x){}}
   save();const c=normCasa(d.casa);if(S.casas.some(x=>x.id===c.id)){if(!confirm('Ya tienes «'+c.nombre+'». ¿Sustituirla por la del archivo? (Cancelar = abrirla como copia)')){c.id=uid();c.nombre+=' (copia)'}}
   S.casa=c;S.ei=0;S.sel=null;save();render();toast('Casa «'+c.nombre+'» abierta')};
 
@@ -812,12 +891,12 @@ function renderTres(e){
   $('aside').innerHTML=`<div class="lab">3D</div><div class="big">${esc(e.nombre)}</div><div class="hint">${fmt(e.L/100,2)} × ${fmt(e.W/100,2)} × ${fmt(e.H/100,2)} m</div>
     ${sc?`<div class="note">Se ve el escaneo real con los muebles del plano encima, semitransparentes. Si no encajan, colócalo en la planta con «Mover el escaneo».</div>`:`<div class="note">Sin escaneo, los muebles se ven como volúmenes con su color. Con un escaneo LiDAR se ve la habitación real.</div><button class="btn" id="sOpen3">Abrir escaneo…</button>`}
     ${sc?`<button class="tog ${S.items3!==false?'on':''}" id="t3i" style="height:44px">${S.items3!==false?'Muebles del plano: visibles':'Muebles del plano: ocultos'}</button>`:''}
-    <div class="hint" style="font-size:12px;line-height:1.45">Fase actual: volúmenes sencillos. Más adelante, cada mueble llevará el aspecto sacado de tus fotos.</div>`;
+    <div class="hint" style="font-size:12px;line-height:1.45">Los muebles son volúmenes sencillos; los creados «Desde fotos» llevan su foto real en el frente.</div>`;
   $('sOpen3')&&($('sOpen3').onclick=()=>$('scanIn').click());
   $('t3i')&&($('t3i').onclick=()=>{S.items3=S.items3===false;render()});
   if(V3){V3.dispose();V3=null}
   const el=$('s3');el.innerHTML='<div class="hint" style="padding:20px">Cargando 3D…</div>';
-  scanMod().then(M=>M.ver3d(el,e,{scan:sc&&sc.ver!==false?sc:null,kind:i=>CI(i).k,items:S.items3!==false})).then(v=>{if(S.tab!=='tres'){v.dispose();return}V3=v;m.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>v.vista(b.dataset.v))})
+  scanMod().then(M=>M.ver3d(el,e,{scan:sc&&sc.ver!==false?sc:null,kind:i=>CI(i).k,items:S.items3!==false,tex:i=>i.tex?TX.url.get(i.tex)||null:null})).then(v=>{if(S.tab!=='tres'){v.dispose();return}V3=v;m.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>v.vista(b.dataset.v))})
     .catch(x=>{console.warn(x);el.innerHTML='<div class="note" style="margin:20px">No se pudo abrir la vista 3D en este navegador.</div>'});
 }
 
