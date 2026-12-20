@@ -260,9 +260,9 @@ body.focus #lib{display:none}
     <div class="tab" data-tab="pared">
     <details class="sec" data-sec="proj" open><summary>Proyecto<span class="sum" id="sumProj"></span></summary>
     <div class="row"><label>Proyecto<select id="pSel"></select></label><label>Nombre<input type="text" id="pName" autocomplete="off"></label></div>
-    <div class="mini"><button id="pNew">Nuevo</button><button id="pDup">Duplicar</button><button id="pDel">Borrar</button><button id="pExp" title="Copia del proyecto con sus fotos: respaldo o para pasarlo entre el iPad y el Mac">Guardar archivo</button><button id="pImp">Abrir archivo</button></div>
+    <div class="mini"><button id="pNew">Nuevo</button><button id="pDup">Duplicar</button><button id="pDel">Borrar</button><button id="pExp" title="Copia del proyecto con sus fotos: respaldo o para pasarlo entre el iPad y el Mac">Guardar archivo</button><button id="pImp" title="Abre un proyecto de Pared (.pared.json) o una casa completa (.casa.json)">Abrir archivo</button><button id="pCasa" title="Un solo archivo con la casa de Espacio, los proyectos de Pared que cuelgan de ella y sus fotos">Guardar casa</button></div>
     <input type="file" id="pFile" accept="application/json,.json" hidden>
-    <p>La biblioteca de fotos es común a todos los proyectos.</p>
+    <p>La biblioteca de fotos es común a todos los proyectos. «Guardar casa» junta en un archivo esta casa de Espacio y sus composiciones de Pared, con las fotos.</p>
     </details>
 
     <details class="sec" data-sec="scene" open><summary>Escenario y luz<span class="sum" id="sumScene"></span></summary>
@@ -453,6 +453,7 @@ body.focus #lib{display:none}
   <div class="row"><button id="ovDl">Descargar</button><button id="ovClose">Cerrar</button></div>
 </div>
 
+<script src="casa.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -560,7 +561,9 @@ async function exportProject(){save();const m=S.projects.find(p=>p.id===S.pi),id
 async function saveBlob(blob,fn){if(dlc){await dlc.save({filename:fn,data:blob});return true}
   const f=new File([blob],fn,{type:blob.type});if(IOS&&navigator.canShare?.({files:[f]})){await navigator.share({files:[f]});return true}
   const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return true}
-async function importProject(file){if(!file)return;let d;try{d=JSON.parse(await file.text());if(d.app!=='pared'||!Array.isArray(d.comps)||!d.comps.length)throw 0}catch(e){toast('Ese archivo no es un proyecto de Pared');return}
+async function importProject(file){if(!file)return;let d;try{d=JSON.parse(await file.text())}catch(e){toast('Ese archivo no es un proyecto de Pared');return}
+  if(window.Casa?.esCasa(d)){save();S.busy=1;try{const r=await Casa.abrir(d);toast(Casa.resumen(r)+'. Recargando…');setTimeout(()=>location.reload(),1600)}catch(e){S.busy=0;toast('No se pudo abrir la casa')}return}
+  try{if(d.app!=='pared'||!Array.isArray(d.comps)||!d.comps.length)throw 0}catch(e){toast('Ese archivo no es un proyecto de Pared');return}
   toast('Abriendo proyecto…');let n=0;
   for(const r of d.photos||[]){if(S.byId[r.id]||S.walls[r.id]||!r.full)continue;try{const rec={...r,full:dataToBlob(r.full)};
     if(r.kind!=='wall'){const u=URL.createObjectURL(rec.full),img=await loadImg(u);rec.thumb=(await shrink(img,320,.8)).blob;if(!rec.fx)rec.fx=features(img);URL.revokeObjectURL(u)}
@@ -1385,6 +1388,7 @@ $('pDel').onclick=e=>{const b=e.currentTarget;if(!b.classList.contains('warn')){
   b.classList.remove('warn');b.textContent='Borrar';try{localStorage.removeItem('wp.p.'+S.pi)}catch(e){}S.projects=S.projects.filter(p=>p.id!==S.pi);
   if(!S.projects.length){S.projects=[{id:uid(),name:'Mi proyecto',upd:Date.now()}];S.pi=S.projects[0].id;S.comps=[newComp('Composición 1',C())];S.comps[0].frames=[];S.ci=0}else{S.pi=S.projects[0].id;loadProjData()}resetComp();after();syncProj()};
 $('pExp').onclick=()=>exportProject().catch(()=>toast('No se pudo guardar el archivo'));
+$('pCasa').onclick=()=>{save();toast('Preparando la casa…');Casa.guardar(null,S.pi).then(r=>toast(`Guardado «${r.fn}»: ${r.espacios} espacios, ${r.proyectos} ${r.proyectos===1?'proyecto':'proyectos'} de Pared, ${r.fotos} fotos`)).catch(e=>{if(e?.name!=='AbortError')toast('No se pudo guardar la casa')})};
 $('pImp').onclick=()=>$('pFile').click();$('pFile').onchange=e=>{importProject(e.target.files[0]);e.target.value=''};
 $('compSel').onchange=e=>{S.ci=+e.target.value;resetComp();after()};
 $('bNew').onclick=()=>{S.comps.push(newComp('Composición '+(S.comps.length+1),C()));S.ci=S.comps.length-1;resetComp();after()};

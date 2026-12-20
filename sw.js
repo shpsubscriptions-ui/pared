@@ -1,6 +1,6 @@
 // Funcionamiento sin conexión: la app se guarda en caché y se actualiza sola cuando hay red.
-const CACHE='pared-20261220g',PREFIX='pared-',SKIP=["pared-beta-"];
-const FILES=['./','index.html','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];
+const CACHE='pared-20261220h',PREFIX='pared-',SKIP=["pared-beta-"];
+const FILES=['./','index.html','manifest.webmanifest','casa.js','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==CACHE&&n.startsWith(PREFIX)&&!SKIP.some(s=>n.startsWith(s))).map(n=>caches.delete(n)))).then(()=>self.clients.claim()))});
 // Pared no toca /beta/ ni /espacio/ (Espacio tiene su propio service worker y su propia caché)
